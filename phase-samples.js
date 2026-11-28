@@ -20,19 +20,61 @@
 
   const ftir = {
     I05: {
-      ref:"ftir-47", range:[1250,1850], heights:[1,.26,.56],
+      ref:"ftir-47", range:[1250,1850],
       label:"harisFigure", url:"https://pmc.ncbi.nlm.nih.gov/articles/PMC10030310/#fig1"
     },
-    I081: {ref:"ftir-48", range:[1500,1860], label:"ftirPressure"},
+    I081: {ref:"ftir-48", range:[550,3470], label:"ftirPressure"},
     I02: {ref:"ftir-60", range:[840,1680], label:"mapbFtir", compositionOnly:true}
   };
   const raman = {
-    B09: {ref:"raman-2", range:[30,125], label:"brRaman"},
-    I12: {ref:"raman-7", range:[35,280], label:"gammaRaman"},
-    I13: {ref:"raman-3", range:[30,135], label:"deltaCsRaman"},
-    I081: {ref:"raman-1", range:[24,145], label:"deltaFaRaman"},
-    I02: {ref:"raman-9", range:[65,480], label:"mapbRaman", compositionOnly:true}
+    B09: {ref:"raman-2", range:[30,125], label:"brRaman", strong:[72]},
+    I12: {ref:"raman-7", range:[35,280], label:"gammaRaman", caveat:"gammaLocalRaman"},
+    I13: {ref:"raman-3", range:[30,135], label:"deltaCsRaman", strong:[107], shoulders:[115]},
+    I081: {ref:"raman-1", range:[24,145], label:"deltaFaRaman", strong:[36,108], shoulders:[58,87]},
+    I02: {ref:"raman-9", range:[65,480], label:"mapbRaman", compositionOnly:true,
+      strong:[248.4], broadFit:true, caveat:"mapbRamanComponents"}
   };
+
+  const thermalReferences = {
+    dsc: {
+      FAPbI3: {ref:"I081", note:"faDscEvent", citation:"faDscSource", url:"https://link.springer.com/article/10.1007/s40820-025-01856-4#Fig2"},
+      CsPbI3: {ref:"I13", note:"csDscEvent", citation:"csDscSource", url:"https://doi.org/10.1021/jacs.9b05924"}
+    },
+    tga: {
+      FAPbI3: {ref:"I081", note:"faTgaReference", citation:"faTgaSource", url:"https://www.nature.com/articles/s41598-023-37018-y#Fig7"},
+      MAPbI3: {note:"maTgaReference", citation:"maTgaSource", url:"https://www.nature.com/articles/s41598-023-37018-y#Fig7"}
+    }
+  };
+  const ramanReferences = {
+    I05: {ref:"I05", note:"faAlphaRamanEvidence", citation:"faAlphaRamanSource", url:"https://pubs.rsc.org/en/content/articlepdf/2024/ta/d3ta06411e"}
+  };
+
+  const singleCrystalXps = {note:"singleCrystalXpsNote", citation:"singleCrystalXpsSource",
+    url:"https://pubs.rsc.org/en/content/articlepdf/2024/cp/d3cp05061k"};
+  const xpsReferences = {
+    FAPbI3: {note:"faXpsReference", citation:"faXpsSource", url:"https://link.springer.com/article/10.1007/s40820-025-01856-4#Fig2"},
+    CsPbBr3: singleCrystalXps,
+    MAPbI3: singleCrystalXps
+  };
+
+  function observation(mode, selected, kind) {
+    if (mode === "thermal") return thermalReferences[kind]?.[selected.material.key] ?? null;
+    if (mode === "xps") return xpsReferences[selected.material.key] ?? null;
+    return mode === "raman" ? ramanReferences[selected.ref] ?? null : null;
+  }
+
+  function methodEvidence(mode, kind) {
+    if (mode === "thermal" && kind === "dsc") return {
+      type:"method", label:"dscDemoLabel", citation:"dscSource", url:"https://goldbook.iupac.org/terms/view/D01708"
+    };
+    if (mode === "thermal" && kind === "tga") return {
+      type:"method", label:"tgaDemoLabel", citation:"tgaSource", url:"https://goldbook.iupac.org/terms/view/T06324"
+    };
+    if (mode === "xps") return {
+      type:"method", label:"xpsDemoLabel", citation:"xpsConstraints", url:"https://doi.org/10.1063/5.0086359"
+    };
+    return null;
+  }
 
   function choose(key, phase) {
     const material = materials.find(item => item.key === key) ?? materials[4];
@@ -40,13 +82,8 @@
     return {material, ref, description, id: material.key + "/" + (ref ?? "")};
   }
 
-  function evidence(mode, selected, library, kind) {
-    if (!selected.ref) return null;
-    if (mode === "thermal") return {type:"method", label:kind === "tga" ? "tgaDemoLabel" : "dscDemoLabel",
-      citation:kind === "tga" ? "tgaSource" : "dscSource",
-      url:kind === "tga" ? "https://goldbook.iupac.org/terms/view/T06324" : "https://goldbook.iupac.org/terms/view/D01708"};
-    if (mode === "xps") return selected.material.lead ? {type:"method", label:"xpsDemoLabel", citation:"xpsConstraints",
-      url:"https://doi.org/10.1063/5.0086359"} : null;
+  function evidence(mode, selected, library) {
+    if (!selected.ref || mode === "thermal" || mode === "xps") return null;
     const band = mode === "ftir" || mode === "raman";
     const rule = band ? (mode === "ftir" ? ftir : raman)[selected.ref] : null;
     const group = (band ? library[mode] : library.xrd).find(g => g.id === (band ? rule?.ref : selected.ref));
@@ -54,7 +91,9 @@
     const peaks = band ? group.peaks.filter(row =>
       row[2] != null && row[2] >= rule.range[0] && row[2] <= rule.range[1]) : group.peaks;
     if (!peaks.length) return null;
-    return {group, peaks, type:band ? "band" : "structure", ...rule,
+    const intervals = band ? group.peaks.filter(([from, to, center]) =>
+      center == null && from >= rule.range[0] && to <= rule.range[1]) : [];
+    return {group, peaks, intervals, type:band ? "band" : "structure", ...rule,
       url:rule?.url || group.url, citation:rule?.label || "structureSource"};
   }
 
@@ -65,9 +104,10 @@
 
   function diffractionLines(group, axis, wavelength) {
     const max = axis === "q" ? 5.1 : 78;
-    return group.peaks.map(([d, intensity], i) => {
+    const hasIntensities = group.peaks.every(row => row[1] != null);
+    return group.peaks.map(([d, intensity]) => {
       const x = spacingX(d, axis, wavelength);
-      const weight = intensity == null ? [1,.48,.66,.34,.42,.3][i % 6] : Math.pow(Math.max(0, intensity) / 100, .62);
+      const weight = hasIntensities ? Math.max(0, intensity) / 100 : 1;
       return [x, weight, axis === "q" ? .009 : .086];
     }).filter(([x]) => Number.isFinite(x) && x >= 0 && x <= max).sort((a,b)=>a[0]-b[0]);
   }
@@ -93,20 +133,20 @@
     }
     const isFTIR = mode === "ftir";
     const [lo, hi] = source.range;
-    const lines = source.peaks.map((row, i) => [
-      row[2], source.heights?.[i] ?? [1,.58,.79,.45,.55,.38,.43][i % 7],
-      isFTIR ? 4.2 + (i % 3) * 1.25 : .95 + (i % 4) * .2
-    ]);
+    const lines = source.peaks.map(([, , center]) => {
+      const weight = source.strong?.includes(center) ? 1 : source.shoulders?.includes(center) ? .25 : .55;
+      const width = source.broadFit ? (center < 175 ? 20 : 50) / 2.355 : isFTIR ? 4.2 : 1.2;
+      return [center, weight, width];
+    });
     const native = shape(lines, lo, hi, Math.ceil((hi - lo) / (isFTIR ? .5 : .15)) + 1, isFTIR ? .62 : 950);
     const points = isFTIR && settings.ordinate === "transmittance" ?
       native.map(([x,y]) => [x,100 * 10 ** (-y)]) : native;
     return {points, absorbance:isFTIR ? native : undefined, source, laser:source.group.laser || ""};
   }
 
-  function dataForExtra(mode, selected, library, settings, model) {
-    const source = evidence(mode, selected, library, settings.kind);
+  function dataForExtra(mode, selected, library, settings) {
+    const source = evidence(mode, selected, library);
     if (!source) return null;
-    if (source.type === "method") return {data:model.demo(mode, settings), source};
     if (mode === "saed") {
       const chosen = [];
       for (const row of source.group.peaks.slice().sort((a,b)=>(b[1] ?? 1)-(a[1] ?? 1))) {
@@ -131,7 +171,7 @@
     return {data:{frames}, source, traceAt};
   }
 
-  const api = {materials, choose, evidence, primary, dataForExtra};
+  const api = {materials, choose, evidence, observation, methodEvidence, primary, dataForExtra};
   if (typeof module === "object" && module.exports) module.exports = api;
   else global.PhaseSamples = api;
 })(typeof window === "undefined" ? globalThis : window);

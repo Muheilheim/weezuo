@@ -85,6 +85,14 @@
     }
   }
 
+  function sourceLink(url, caption) {
+    const link = node("a", t(caption), "phase-source-link");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return link;
+  }
+
   function renderProvenance(host, record, technique, kind) {
     host.replaceChildren();
     if (record && !record.simulated) {
@@ -95,9 +103,20 @@
     const source = record?.source;
     if (!source && support) return;
     if (!source) {
+      const method = samples.methodEvidence(technique, kind);
       const key = !selected.ref ? "customImport" : technique === "xps" && !selected.material.lead ?
-        "sampleXpsRange" : "noSamplePreset";
+        "sampleXpsRange" : method ? "noMeasurement" : "noSamplePreset";
       host.append(node("p", t(key), "phase-note"));
+      const observation = samples.observation(technique, selected, kind);
+      if (observation) {
+        const note = node("div", null, "phase-observation");
+        note.append(node("strong", t("observationTitle")), sourceLink(observation.url, observation.citation),
+          node("p", t(observation.note), "phase-note"));
+        if (observation.ref && observation.ref !== selected.ref) {
+          note.append(node("p", t("otherStartingPhase"), "phase-note"));
+        }
+        host.append(note);
+      }
       const alternate = selected.material.phases.find(([id]) =>
         id !== selected.ref && samples.evidence(technique, samples.choose(selected.material.key, id), library, kind));
       if (alternate) {
@@ -108,16 +127,13 @@
       }
       return;
     }
-    const badge = source.type === "band" ? "sourceBands" : source.type === "method" ?
-      "sourceMethod" : technique === "saed" ? "sourceRings" : "sourceStructure";
+    const positionsOnly = source.type === "structure" && source.peaks.some(row => row[1] == null);
+    const diffractionBadge = kind === "series" ? "sourceSeriesBadge" : "sourceThinFilm";
+    const badge = source.type === "band" ? "sourceBands" : source.type === "method" ? "sourceMethod" :
+      technique === "saed" ? "sourceRings" : technique === "diffraction" ? diffractionBadge :
+      positionsOnly ? "sourceCalculated" : "sourceStructure";
     host.append(node("strong", t(badge)));
-    if (source.url) {
-      const link = node("a", t(source.citation), "phase-source-link");
-      link.href = source.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      host.append(link);
-    }
+    if (source.url) host.append(sourceLink(source.url, source.citation));
     if (source.type === "method") {
       host.append(node("p", t("methodNotice"), "phase-note"));
       return;
@@ -126,15 +142,30 @@
     conditions.append(node("summary", t("sampleConditions")));
     if (source.type === "band") {
       conditions.append(node("p", source.ref === "ftir-47" ? t("harisConditions") : source.group.model, "phase-note"));
+      const positions = source.peaks.map(row => row[2]).sort((a, b) => a - b).map(x => fmt(x, 2)).join(" · ");
+      conditions.append(node("p", t("publishedPositions", {positions}), "phase-note"));
+      if (source.intervals.length) {
+        const positions = source.intervals.map(([left, right]) => fmt(left, 2) + "–" + fmt(right, 2)).join(" · ");
+        conditions.append(node("p", t("publishedIntervals", {positions}), "phase-note"));
+      }
       if (source.compositionOnly) conditions.append(node("p", t("sameFormulaEvidence"), "phase-note"));
+      if (source.caveat) conditions.append(node("p", t(source.caveat), "phase-note"));
     } else {
       const g = source.group;
       conditions.append(node("p", [g.model, g.spaceGroup, g.temperature ? g.temperature + " K" : ""].filter(Boolean).join(" · "), "phase-note"));
-      if (selected.material.key === "mixed" && g.note) conditions.append(node("p", g.note, "phase-note"));
+      if (g.note) conditions.append(node("p", g.note, "phase-note"));
     }
-    const explanation = technique === "saed" ? "sourceSAED" :
-      technique === "diffraction" && kind === "series" ? "sourceSeries" : "sourceShape";
-    conditions.append(node("p", t(explanation), "phase-note"));
+    if (source.type === "band") {
+      conditions.append(node("p", t(source.strong ? "sourceShape" : "sourceBandFlat"), "phase-note"));
+    } else if (technique === "saed") {
+      conditions.append(node("p", t("sourceSAED"), "phase-note"));
+    } else {
+      if (technique === "diffraction") {
+        conditions.append(node("p", t("sourceFilmGeometry"), "phase-note"));
+        if (kind === "series") conditions.append(node("p", t("sourceSeries"), "phase-note"));
+      }
+      conditions.append(node("p", t(positionsOnly ? "sourcePositionHeight" : "sourcePowderHeight"), "phase-note"));
+    }
     host.append(conditions);
   }
 

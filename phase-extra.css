@@ -138,6 +138,8 @@
 #phase-peak-title, #phase-extra-result-title { scroll-margin-top: 16px; }
 #phase-extra-analysis-status:not(:empty) { margin-block: 0 8px; padding: 6px 8px; background: var(--phase-input-bg); border-radius: 6px; }
 #phase-result-context, #phase-extra-context { overflow-wrap: anywhere; }
+.phase-observation { border-top: 1px solid var(--phase-border); padding-top: 6px; margin-top: 6px; }
+.phase-observation .phase-note { margin-block: 4px; }
 @media (max-width: 690px) {
   .phase-intro { padding-block: 12px 9px; }
   .phase-intro h1 { font-size: clamp(24px, 6.3vw, 34px); }

@@ -59,13 +59,16 @@
 
   function makeDemo(mode, target, retarget = false) {
     const settings = target.settings;
+    const where = slot(mode, settings);
+    const existing = target.files.get(where);
+    const method = samples.methodEvidence(mode, settings.kind);
+    const beforeMethod = method ? existing?.beforeMethod ?? {...settings} : null;
     if (mode === "thermal" && settings.kind === "dsc") {
       if (settings.mass === "") settings.mass = extra.models.thermal.mass;
       if (settings.ramp === "") settings.ramp = extra.models.thermal.ramp;
     }
-    const where = slot(mode, settings);
-    const existing = target.files.get(where);
-    const demo = samples.dataForExtra(mode, context.preset, reference, settings, extra);
+    const demo = method ? {data:extra.demo(mode, settings), source:method} :
+      samples.dataForExtra(mode, context.preset, reference, settings);
     target.examples.add(where);
     if (!demo) {
       target.files.delete(where);
@@ -73,16 +76,34 @@
     }
     const {data, source, traceAt} = demo;
     if (traceAt != null && (retarget || existing?.preset?.id !== context.preset.id)) settings.traceAt = traceAt;
-    const file = {data, source, preset:context.preset, simulated:true, name:"", frame:(data.frames?.length ?? 1)-1,
-      demoKey:exampleKey(mode, settings), traceAt:traceAt == null ? undefined : settings.traceAt};
+    const file = {data, source, preset:method ? null : context.preset, simulated:true, name:"", frame:(data.frames?.length ?? 1)-1,
+      demoKey:exampleKey(mode, settings), exampleSelection:context.preset.id, beforeMethod,
+      traceAt:traceAt == null ? undefined : settings.traceAt};
     target.files.set(where, file);
     return file;
   }
 
+  function leaveDemo(target, where) {
+    const paused = target.pausedImports.get(where);
+    const file = target.files.get(where);
+    target.examples.delete(where);
+    if (paused) {
+      target.settings = paused.settings;
+      target.files.set(where, paused.file);
+      target.pausedImports.delete(where);
+    } else {
+      if (file?.beforeMethod) target.settings = file.beforeMethod;
+      target.files.delete(where);
+    }
+  }
+
   function syncDemo(mode, target) {
     const where = slot(mode, target.settings);
+    if (!target.examples.has(where)) return;
     const file = target.files.get(where);
-    if (target.examples.has(where) && (!file || file.simulated && file.demoKey !== exampleKey(mode, target.settings))) {
+    if (file?.source?.type === "method" && file.exampleSelection !== context.preset.id) {
+      leaveDemo(target, where);
+    } else if (!file || file.simulated && file.demoKey !== exampleKey(mode, target.settings)) {
       makeDemo(mode, target, mode === "diffraction");
     }
   }
@@ -92,7 +113,8 @@
     const value = {settings: {...extra.models[mode]}, files: new Map(), examples: new Set(),
       pausedImports: new Map(), request: 0, message: "", text: ""};
     if (mode === "diffraction") value.settings.incidence = "";
-    makeDemo(mode, value);
+    if (mode === "thermal") Object.assign(value.settings, {mass:"", ramp:""});
+    if (!samples.methodEvidence(mode, value.settings.kind)) makeDemo(mode, value);
     dataByMode.set(mode, value);
   }
 
@@ -116,7 +138,7 @@
       target.settings.traceAt = value === "q" ? 1 : 13.95;
       target.settings.traceWidth = value === "q" ? .065 : .55;
     }
-    if (structural && !record() && wasExample) target.examples.add(slot(active, options()));
+    if (structural && !record() && wasExample && active === "diffraction") target.examples.add(slot(active, options()));
     syncDemo(active, target);
     if (active === "diffraction" && record()?.simulated) {
       const sample = record();
@@ -551,9 +573,13 @@
     const name = file ? file.simulated ? context.exampleName(file.source, file.preset) : file.name || t("pasted") : "";
     const support = samples.evidence(active, context.preset, reference, settings.kind);
     const paused = state().pausedImports.has(slot(active, settings));
+    const method = samples.methodEvidence(active, settings.kind);
     const demo = el("demo");
-    demo.disabled = !support && !paused;
-    demo.textContent = t(paused ? "returnImport" : file?.simulated ? "resetExample" : "tryExample");
+    demo.disabled = !support && !method && !paused;
+    const methodAction = {xps:"openXpsMethod", dsc:"openDscMethod", tga:"openTgaMethod"};
+    const demoLabel = method ? file?.source?.type === "method" ? "closeMethodDemo" :
+      methodAction[active === "thermal" ? settings.kind : active] : file?.simulated ? "resetExample" : "tryExample";
+    demo.textContent = t(paused ? "returnImport" : demoLabel);
     demo.title = paused || (file && !file.simulated) ? t("savedInTab") : "";
     el("chart").closest(".phase-plot-card").toggleAttribute("data-empty", !file);
     context.renderProvenance(el("chart-source"), file, active, settings.kind);
@@ -702,13 +728,10 @@
     const paused = target.pausedImports.get(where);
     target.request += 1;
     target.message = "";
-    if (paused) {
-      target.settings = paused.settings;
-      target.files.set(where, paused.file);
-      target.examples.delete(where);
-      target.pausedImports.delete(where);
+    const file = record();
+    if (paused || file?.source?.type === "method") {
+      leaveDemo(target, where);
     } else {
-      const file = record();
       if (file && !file.simulated) {
         target.pausedImports.set(where, {file, settings: {...settings}});
         target.settings = {...extra.models[active]};
@@ -728,8 +751,13 @@
     state().request += 1;
     state().message = "";
     const where = slot(active, options());
-    state().files.delete(where);
-    state().examples.delete(where);
+    if (record()?.source?.type === "method") {
+      leaveDemo(state(), where);
+      renderInputs();
+    } else {
+      state().files.delete(where);
+      state().examples.delete(where);
+    }
     render();
     el("file").focus();
   });
