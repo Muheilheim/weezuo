@@ -4,10 +4,11 @@
   const phase = typeof module === "object" && module.exports ? require("./phase-model.js") : global.PhaseModel;
   const wave = 1.5406;
   const models = {
-    diffraction: {kind: "series", axis: "q", axisSeries: "seconds", wavelength: wave, substrate: "auto", tolerance: .015, traceAt: 1, traceWidth: .065},
-    thermal: {kind: "dsc", low: "", high: "", units: "mW", mass: 5, ramp: 10, sign: "endoPositive"},
+    diffraction: {kind: "series", axis: "q", qInputUnit: "A^-1", axisSeries: "seconds", wavelength: wave,
+      substrate: "auto", tolerance: .015, traceAt: 1, traceWidth: .065},
+    thermal: {kind: "dsc", low: "", high: "", units: "mW", temperatureUnit: "C", mass: 5, ramp: 10, sign: "endoPositive"},
     xps: {kind: "two", low: 133, high: 147, correction: 0, centerA: 138.5, centerB: 137, split: 4.86},
-    saed: {tolerance: .04}
+    saed: {tolerance: .04, relativeTolerance: 1.5, toleranceMode: "relative"}
   };
 
   function diffractionSettings(options) {
@@ -16,10 +17,14 @@
   }
 
   function parseDiffraction(text, settings) {
-    if (settings.kind === "scan") return {frames: [{index: 0, points: phase.parse(text, "xrd", settings.axis).points}]};
-    const grouped = new Map();
-    for (const [frame, x, y] of phase.readTable(text, [3])) {
-      if (!phase.xrdDomain(x, settings.axis)) throw Error("axisError");
+    // Keep the imported coordinates so changing the input unit can reinterpret the same data.
+    if (settings.kind === "scan") {
+      const {points, headers} = phase.parse(text, "xrd", settings.axis, "nm^-1");
+      return {frames: [{index: 0, points}], headers};
+    }
+    const grouped = new Map(), headers = [];
+    for (const [frame, x, y] of phase.readTable(text, [3], headers)) {
+      if (!phase.xrdDomain(x, settings.axis, "nm^-1")) throw Error("axisError");
       if (!grouped.has(frame)) grouped.set(frame, []);
       grouped.get(frame).push([x, y]);
       if (grouped.size > 250) throw Error("frameLimit");
@@ -31,7 +36,52 @@
       if (points.some(([x], i) => i > 0 && x === points[i - 1][0])) throw Error("duplicateFrameX");
       return {index, points};
     }).sort((a, b) => a.index - b.index);
-    return {frames};
+    return {frames, headers};
+  }
+
+  function diffractionInputHint(data, settings) {
+    if (settings.axis !== "q") return null;
+    const width = settings.kind === "scan" ? 2 : 3;
+    const label = phase.headerColumn(data.headers, width - 2, width).normalize("NFKC");
+    if (/\bnm\s*\^?\s*[-−]\s*1|\b1\s*\/\s*nm\b/.test(label)) return "nm^-1";
+    if (/å|angstrom|ångström|\ba\s*\^?\s*[-−]\s*1/.test(label)) return "A^-1";
+    return data.frames.some(({points}) => points.at(-1)[0] > 100) ? "nm^-1" : null;
+  }
+
+  function diffractionFrames({frames}, axis, qInputUnit) {
+    if (axis !== "q") return frames;
+    if (qInputUnit === "nm^-1") return frames.map(({index, points}) =>
+      ({index, points: points.map(([x, y]) => [x / 10, y])}));
+    if (frames.some(({points}) => !phase.xrdDomain(points.at(-1)[0], axis))) throw Error("axisError");
+    return frames;
+  }
+
+  function parseThermal(text) {
+    const input = phase.parse(text, "raman");
+    if (input.points[0][0] < -273.15 || input.points.at(-1)[0] > 3273.15) throw Error("axisError");
+    return input;
+  }
+
+  function thermalData(input, temperatureUnit) {
+    const points = temperatureUnit === "K" ? input.points.map(([x, y]) => [x - 273.15, y]) : input.points;
+    if (points[0][0] < -273.15 || points.at(-1)[0] > 3000) throw Error("axisError");
+    return points === input.points ? input : {...input, points};
+  }
+
+  function thermalUnitHints(data, kind) {
+    const temperature = phase.headerColumn(data.headers, 0, 2);
+    let temperatureUnit = null, units = null;
+    if (/\bkelvin\b|\(\s*k\s*\)|\[\s*k\s*\]|(?:^|[\s_/])k["\s]*$/.test(temperature)) temperatureUnit = "K";
+    else if (/°\s*c|\bcelsius\b|\(\s*c\s*\)|\[\s*c\s*\]/.test(temperature)) temperatureUnit = "C";
+    else if (data.points.at(-1)[0] > 3000 && data.points[0][0] >= 0) temperatureUnit = "K";
+    if (kind === "tga") {
+      const mass = phase.headerColumn(data.headers, 1, 2);
+      const initial = (data.direction > 0 ? data.points[0] : data.points.at(-1))[1];
+      if (/\bmg\b/.test(mass)) units = "mg";
+      else if (/%|\bpercent\b/.test(mass)) units = "percent";
+      else if (initial > 0 && (initial < 50 || initial > 110)) units = "mg";
+    }
+    return {temperatureUnit, units};
   }
 
   function parseSpacings(text) {
@@ -43,13 +93,36 @@
     return {points, intensities: rows[0].length === 2};
   }
 
+  function interpolate(x, [x0, y0], [x1, y1]) {
+    return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+  }
+
   function track(frames, options) {
-    const settings = diffractionSettings(options);
+    const low = options.traceAt - options.traceWidth, high = options.traceAt + options.traceWidth;
     return frames.map(({index, points}) => {
-      const {peaks} = phase.detect(points, "xrd", settings);
-      const match = peaks.filter(peak => Math.abs(peak.x - options.traceAt) <= options.traceWidth)
-        .sort((a, b) => b.prominence - a.prominence)[0];
-      return {index, match};
+      const empty = {index, covered: false, position: null, intensity: null, height: null, area: null, detected: null};
+      if (low < points[0][0] || high > points.at(-1)[0]) return empty;
+      const from = phase.lowerBound(points, low), to = phase.lowerBound(points, high);
+      const interior = points.slice(from, to).filter(([x]) => x > low);
+      if (interior.length < 3) return empty;
+      const edge = (x, i) => points[i][0] === x ? points[i] : [x, interpolate(x, points[i - 1], points[i])];
+      const first = edge(low, from), last = edge(high, to);
+      const window = [first, ...interior, last];
+      const corrected = window.map(([x, y]) => [x, y - interpolate(x, first, last)]);
+      let apex = 1;
+      const noise = [];
+      for (let i = 1; i < corrected.length - 1; i += 1) {
+        const [x, y] = corrected[i];
+        if (y > corrected[apex][1]) apex = i;
+        noise.push(Math.abs(y - interpolate(x, corrected[i - 1], corrected[i + 1])));
+      }
+      noise.sort((a, b) => a - b);
+      const floor = window.reduce((max, [, y]) => Math.max(max, Math.abs(y)), 1) * Number.EPSILON * 32;
+      const height = corrected[apex][1];
+      const found = height > floor;
+      return {index, covered: true, position: found ? window[apex][0] : null,
+        intensity: found ? window[apex][1] : null, height: found ? height : 0, area: area(corrected),
+        detected: height > Math.max(floor, noise[Math.floor(noise.length / 2)] * 5)};
     });
   }
 
@@ -68,8 +141,7 @@
         const x = left + (right - left) * i / (width - 1);
         if (x < points[0][0] || x > points.at(-1)[0]) return null;
         while (at + 1 < points.length - 1 && points[at + 1][0] < x) at += 1;
-        const [x0, y0] = points[at], [x1, y1] = points[at + 1];
-        return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+        return interpolate(x, points[at], points[at + 1]);
       });
     });
     return {left, right, low, high, rows};
@@ -297,7 +369,8 @@
     throw Error("noSamplePreset");
   }
 
-  const api = {models, parseDiffraction, parseSpacings, diffractionSettings, track, heatmap, dsc, tga, fitXps, demo};
+  const api = {models, parseDiffraction, diffractionFrames, diffractionInputHint, parseThermal, thermalData, thermalUnitHints,
+    parseSpacings, diffractionSettings, track, heatmap, dsc, tga, fitXps, demo};
   if (typeof module === "object" && module.exports) module.exports = api;
   else global.PhaseExtraModel = api;
 })(typeof window === "undefined" ? globalThis : window);

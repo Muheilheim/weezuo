@@ -30,18 +30,23 @@
     return [line.split(/\s+/), false, "space"];
   }
 
-  function readTable(text, widths = [2]) {
+  function readTable(text, widths = [2], headers) {
     if (text.length > 8 * 1024 * 1024) throw Error("sizeError");
     const rows = [];
     let delimiter, width;
     for (const lineText of text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
       const line = lineText.trim();
-      if (!line || /^(?:#|\/\/|%)/.test(line)) continue;
+      if (!line) continue;
+      if (/^(?:#|\/\/|%)/.test(line)) {
+        if (!delimiter && headers?.length < 8) headers.push(line.slice(0, 512));
+        continue;
+      }
       const [columns, commas, type] = split(line);
       const x = value(columns[0], commas);
       const row = columns.map(token => value(token, commas));
       if (!widths.includes(columns.length) || row.some(number => !Number.isFinite(number))) {
         if (delimiter || !Number.isNaN(x)) throw Error("formatError");
+        if (headers?.length < 8) headers.push(line.slice(0, 512));
         continue;
       }
       if (delimiter && (type !== delimiter || width !== columns.length)) throw Error("delimiterError");
@@ -54,15 +59,22 @@
     return rows;
   }
 
-  function xrdDomain(x, axis) {
-    return axis === "q" ? x >= 0 && x <= 100 : x >= 0 && x < 180;
+  function headerColumn(headers, index, width) {
+    return (headers ?? []).map(line => {
+      const [columns] = split(line.replace(/^\s*(?:#|\/\/)\s*/, ""));
+      return columns.length === width ? columns[index].toLowerCase() : "";
+    }).filter(Boolean).join(" ");
   }
 
-  function parse(text, mode, axis = "angle") {
-    const rows = [];
+  function xrdDomain(x, axis, qInputUnit) {
+    return axis === "q" ? x >= 0 && x <= (qInputUnit === "nm^-1" ? 1000 : 100) : x >= 0 && x < 180;
+  }
+
+  function parse(text, mode, axis = "angle", qInputUnit) {
+    const rows = [], headers = [];
     let direction = 0, repeats = 0, duplicateCount = 0;
-    for (const [x, y] of readTable(text)) {
-      const domain = mode === "xrd" ? xrdDomain(x, axis) :
+    for (const [x, y] of readTable(text, [2], headers)) {
+      const domain = mode === "xrd" ? xrdDomain(x, axis, qInputUnit) :
         mode === "ftir" ? x > 0 && x <= 25000 : Math.abs(x) <= 20000;
       if (!domain) throw Error("axisError");
       const previous = rows.at(-1);
@@ -80,7 +92,16 @@
     }
     if (rows.length < 5) throw Error("pointsError");
     if (direction < 0) rows.reverse();
-    return {points: rows, duplicates: duplicateCount, direction};
+    return {points: rows, duplicates: duplicateCount, direction, headers};
+  }
+
+  function ftirOrdinateHint({points, headers}) {
+    const label = headerColumn(headers, 1, 2);
+    if (/\babsorbance\b|\babsorbanz\b|吸光度/.test(label)) return "absorbance";
+    if (/%\s*t\b|\bt\s*%|\btransmittance\b|\btransmission\b|透[过射]率/.test(label)) return "transmittance";
+    const stride = Math.max(1, Math.floor(points.length / 250));
+    const sample = points.filter((_, index) => index % stride === 0).map(point => point[1]).sort((a, b) => a - b);
+    return sample[0] > 0 && sample.at(-1) <= 120 && sample[Math.floor(sample.length / 2)] > 10 ? "transmittance" : null;
   }
 
   function decode(buffer) {
@@ -105,8 +126,8 @@
     return points.map(point => -Math.log10(point[1] / 100));
   }
 
-  function baseline(values) {
-    // Interpolate the lower quintile of each segment as a local background.
+  function baseline(values, mode) {
+    // Estimate the background on a coarse grid, then suppress positive curvature at peak sites.
     const bins = Math.max(1, Math.min(24, Math.floor(values.length / 24)));
     const anchors = [];
     for (let b = 0; b < bins; b += 1) {
@@ -115,8 +136,15 @@
       const sorted = values.slice(from, to).sort((a, b) => a - b);
       anchors.push([(from + to - 1) / 2, sorted[Math.floor((sorted.length - 1) * 0.2)]]);
     }
+    const width = mode === "xrd" ? 2 : 4;
+    for (let step = Math.min(width, Math.floor((anchors.length - 1) / 2)); step > 0; step -= 1) {
+      const heights = anchors.map(anchor => anchor[1]);
+      for (let i = step; i < anchors.length - step; i += 1) {
+        anchors[i][1] = Math.min(heights[i], (heights[i - step] + heights[i + step]) / 2);
+      }
+    }
     let next = 1;
-    return values.map((raw, index) => {
+    return values.map((_, index) => {
       if (index <= anchors[0][0]) return anchors[0][1];
       while (next < anchors.length && index > anchors[next][0]) next += 1;
       if (next === anchors.length) return anchors.at(-1)[1];
@@ -136,22 +164,34 @@
     return left;
   }
 
+  function nearbySummit(points, smooth, index, radius) {
+    const step = smooth[index - 1] > smooth[index] ? -1 : smooth[index + 1] > smooth[index] ? 1 : 0;
+    if (!step) return index;
+    let apex = index;
+    while (apex + step > 0 && apex + step < smooth.length - 1 && smooth[apex + step] > smooth[apex]) {
+      apex += step;
+      if (Math.abs(points[apex][0] - points[index][0]) > radius) return index;
+    }
+    return smooth[apex + step] <= smooth[apex] ? apex : index;
+  }
+
   function detect(points, mode, settings) {
     const raw = signal(points, mode, settings);
     // Keep the plotted curve raw. A three-point filter is applied for detection.
     const smooth = raw.map((y, i) => (i > 0 && i < raw.length - 1 ? (raw[i - 1] + 2 * y + raw[i + 1]) / 4 : y));
-    const bg = baseline(smooth);
+    const bg = baseline(smooth, mode);
     const corrected = smooth.map((y, i) => y - bg[i]);
     const maximum = corrected.reduce((max, y) => Math.max(max, y), 0);
     if (!(maximum > 0)) return {peaks: [], raw};
     const minimum = maximum * settings.threshold / 100;
-    const radius = Math.max(settings.tolerance * 2.8, (points.at(-1)[0] - points[0][0]) * 0.024);
+    const scanWidth = points.at(-1)[0] - points[0][0];
+    const radius = Math.max(settings.tolerance * 2.8, scanWidth * 0.024);
+    const flank = Math.max(8, Math.ceil(points.length / 15));
     const possibilities = [];
     for (let i = 1; i < corrected.length - 1; i += 1) {
       if (corrected[i] < minimum || corrected[i] < corrected[i - 1] || corrected[i] <= corrected[i + 1]) continue;
       const x = points[i][0];
-      const flank = Math.max(8, Math.ceil(points.length / 15));
-      const low = Math.max(0, i - flank, lowerBound(points, x - radius));
+      const low = Math.min(i - 1, Math.max(0, i - flank, lowerBound(points, x - radius)));
       const high = Math.min(points.length - 1, i + flank, lowerBound(points, x + radius));
       let left = corrected[i], right = corrected[i];
       for (let j = i - 1; j >= low; j -= 1) {
@@ -167,14 +207,21 @@
       let apex = i;
       while (apex > 0 && corrected[apex - 1] === corrected[i]) apex -= 1;
       apex = Math.floor((apex + i) / 2);
-      const [position, ordinate] = points[apex];
-      possibilities.push({i: apex, x: position, y: ordinate, signal: raw[apex], height: corrected[i], prominence});
+      possibilities.push({apex, prominence});
     }
     const peaks = [];
     const separation = settings.tolerance * 0.8;
     possibilities.sort((a, b) => b.prominence - a.prominence);
-    for (const peak of possibilities) {
-      if (peaks.every(existing => Math.abs(existing.x - peak.x) >= separation)) peaks.push(peak);
+    for (const {apex, prominence} of possibilities) {
+      const i = nearbySummit(points, smooth, apex, settings.tolerance * 0.4);
+      const [x, y] = points[i];
+      if (peaks.some(existing => Math.abs(existing.x - x) < separation)) continue;
+      const half = corrected[apex] / 2;
+      let left = apex, right = apex;
+      while (left > 0 && corrected[left - 1] >= half) left -= 1;
+      while (right < corrected.length - 1 && corrected[right + 1] >= half) right += 1;
+      const wideBand = points[right][0] - points[left][0] >= scanWidth / 12;
+      peaks.push({i, x, y, signal: raw[i], height: corrected[apex], prominence, wideBand});
       if (peaks.length === 100) break;
     }
     peaks.sort((a, b) => a.x - b.x);
@@ -204,19 +251,20 @@
     }).filter(line => Number.isFinite(line.low));
   }
 
-  function matchesForGroup(group, lines, peaks, min, max, tolerance) {
+  function matchesForGroup(group, lines, peaks, min, max, settings) {
     const inRange = lines.filter(line => line.high >= min && line.low <= max);
     const edges = [];
     for (const line of inRange) {
       for (const peak of peaks) {
         const distance = Math.max(line.low - peak.x, peak.x - line.high, 0);
-        if (distance <= tolerance) {
+        const error = settings.toleranceMode === "relative" ? 100 * distance / line.center : distance;
+        if (error <= settings.tolerance) {
           const centerOffset = line.center == null ? null : peak.x - line.center;
-          edges.push({line, peak, distance, centerOffset});
+          edges.push({line, peak, distance, centerOffset, error});
         }
       }
     }
-    edges.sort((a, b) => a.distance - b.distance ||
+    edges.sort((a, b) => a.error - b.error ||
       Math.abs(a.centerOffset ?? 0) - Math.abs(b.centerOffset ?? 0) ||
       b.peak.prominence - a.peak.prominence);
     const usedLines = new Set(), usedPeaks = new Set(), hits = [];
@@ -227,8 +275,10 @@
       hits.push(match);
     }
     const supporting = hits.filter(hit => !!group.substrate || !hit.peak.blank);
-    const meanOffset = supporting.reduce((sum, hit) => sum + hit.distance, 0) / (supporting.length || 1);
-    return {group, inRange, hits, supporting, meanOffset, outOfRange: lines.length - inRange.length};
+    const meanOffset = supporting.reduce((sum, hit) => sum + hit.error, 0) / (supporting.length || 1);
+    const strongest = inRange.reduce((max, line) => Math.max(max, line.intensity ?? 0), 0);
+    const strongestMissing = strongest > 0 && !hits.some(hit => hit.line.intensity === strongest);
+    return {group, inRange, hits, supporting, meanOffset, strongestMissing, outOfRange: lines.length - inRange.length};
   }
 
   function validGroup(group, mode, settings) {
@@ -237,9 +287,7 @@
   }
 
   function identity(group, mode) {
-    if (mode === "xrd") return group.substrate && group.substrate !== "other" ? group.substrate :
-      group.name + "|" + (group.spaceGroup || group.model);
-    return group.name;
+    return mode === "xrd" ? group.id : group.name;
   }
 
   function comparePeaks(peaks, blankPeaks, mode, settings, groups, min, max) {
@@ -252,7 +300,7 @@
     const pool = groups.filter(group => validGroup(group, mode, settings));
     for (const group of pool) {
       const lines = referenceLines(group, mode, settings);
-      const candidate = matchesForGroup(group, lines, peaks, min, max, settings.tolerance);
+      const candidate = matchesForGroup(group, lines, peaks, min, max, settings);
       if (!candidate.hits.length) continue;
       candidates.push(candidate);
       for (const hit of candidate.hits) {
@@ -260,14 +308,14 @@
         const family = identity(group, mode);
         const existing = references.get(family);
         const item = {id: group.id, name: group.name, group, hit};
-        if (!existing || hit.distance < existing.hit.distance) references.set(family, item);
+        if (!existing || hit.error < existing.hit.error) references.set(family, item);
       }
     }
     candidates.sort((a, b) => b.supporting.length - a.supporting.length ||
-      b.supporting.length / b.inRange.length - a.supporting.length / a.inRange.length ||
+      (settings.axis === "d" ? 0 : b.supporting.length / b.inRange.length - a.supporting.length / a.inRange.length) ||
       a.meanOffset - b.meanOffset);
     for (const peak of peaks) {
-      peak.references = Array.from(byPeak.get(peak).values()).sort((a, b) => a.hit.distance - b.hit.distance);
+      peak.references = Array.from(byPeak.get(peak).values()).sort((a, b) => a.hit.error - b.hit.error);
       peak.status = peak.blank ? "blankOverlap" : peak.references.length > 1 ? "overlap" :
         peak.references.length ? "matched" : "unassigned";
     }
@@ -281,13 +329,39 @@
     return {...sample, blank, ...comparison};
   }
 
-  function compareSpacings(points, tolerance, groups) {
+  function compareSpacings(points, tolerance, groups, toleranceMode = "absolute") {
     const peaks = points.map(([x, y]) => ({x, y, prominence: y}));
-    return {peaks, ...comparePeaks(peaks, null, "xrd", {axis: "d", tolerance, substrate: "auto"},
-      groups, -Infinity, Infinity)};
+    const result = comparePeaks(peaks, null, "xrd", {axis: "d", tolerance, toleranceMode, substrate: "auto"},
+      groups, -Infinity, Infinity);
+    const signatures = new Map();
+    for (const candidate of result.candidates) {
+      const key = JSON.stringify(candidate.supporting.map(hit => hit.peak.x).sort((a, b) => a - b));
+      if (!signatures.has(key)) signatures.set(key, []);
+      signatures.get(key).push(candidate);
+    }
+    for (const peers of signatures.values()) {
+      for (const candidate of peers) candidate.ambiguous = peers.length > 1;
+    }
+    return {peaks, ...result};
   }
 
-  const api = {defaults, parse, readTable, readFile, xrdDomain, analyze, compareSpacings, detect, spacing, lowerBound};
+  // Keep the match arrays in the same order as reference groups, including missing values.
+  const referenceEvidenceHeaders = ["reference_models", "reference_centers", "reference_range_min",
+    "reference_range_max", "reference_d_A", "reference_delta", "reference_delta_pct", "reference_hkl_or_band",
+    "reference_type", "reference_source_urls", "reference_distance_to_range"];
+  function referenceEvidence(peak, relative = false) {
+    const matches = peak.references ?? [];
+    const fields = [
+      ref => ref.group.model, ref => ref.hit.line.center, ref => ref.hit.line.low, ref => ref.hit.line.high,
+      ref => ref.hit.line.d, ref => ref.hit.centerOffset,
+      ref => relative ? 100 * ref.hit.centerOffset / ref.hit.line.d : null,
+      ref => ref.hit.line.label, ref => ref.group.kind, ref => ref.group.url, ref => ref.hit.distance
+    ];
+    return fields.map(read => matches.length ? JSON.stringify(matches.map(read)) : "");
+  }
+
+  const api = {defaults, parse, readTable, headerColumn, ftirOrdinateHint, readFile, xrdDomain,
+    analyze, compareSpacings, detect, spacing, lowerBound, referenceEvidenceHeaders, referenceEvidence};
   if (typeof module === "object" && module.exports) module.exports = api;
   else global.PhaseModel = api;
 })(typeof window === "undefined" ? globalThis : window);

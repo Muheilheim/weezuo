@@ -12,6 +12,9 @@
   const mapCanvas = el("map-canvas");
   const dataByMode = new Map();
   const thermalUnits = {mW: "mW", Wg: "W/g", percent: "%", mg: "mg"};
+  const temperatureUnits = {C: "°C", K: "K"};
+  const qUnits = {"A^-1": "Å⁻¹", "nm^-1": "nm⁻¹"};
+  const inputUnits = {units: thermalUnits, temperatureUnit: temperatureUnits, qInputUnit: qUnits};
   let active = "", context, mapProjection, lastResult, lastFile;
 
   const sources = {
@@ -49,6 +52,14 @@
   const record = () => state().files.get(slot(active, options()));
   const diffractionUnit = settings => settings.axis === "q" ? "Å⁻¹" : "°";
   const diffractionAxis = settings => t(settings.axis === "q" ? "qLabel" : "xrdX");
+  const diffractionInputAxis = settings => settings.axis === "q" ?
+    t("qAxisUnit", {unit: qUnits[settings.qInputUnit]}) : t("xrdX");
+  const thermalInputAxis = settings => t("temperatureWithUnit", {unit: temperatureUnits[settings.temperatureUnit]});
+
+  function diffractionDefaults(kind, axis) {
+    return {...extra.models.diffraction, kind, axis, incidence: "",
+      ...(axis === "angle" ? {tolerance: .18, traceAt: 13.95, traceWidth: .55} : {})};
+  }
 
   function exampleKey(mode, settings) {
     const inputs = mode === "diffraction" ?
@@ -77,8 +88,7 @@
     const {data, source, traceAt} = demo;
     if (traceAt != null && (retarget || existing?.preset?.id !== context.preset.id)) settings.traceAt = traceAt;
     const file = {data, source, preset:method ? null : context.preset, simulated:true, name:"", frame:(data.frames?.length ?? 1)-1,
-      demoKey:exampleKey(mode, settings), exampleSelection:context.preset.id, beforeMethod,
-      traceAt:traceAt == null ? undefined : settings.traceAt};
+      demoKey:exampleKey(mode, settings), exampleSelection:context.preset.id, beforeMethod};
     target.files.set(where, file);
     return file;
   }
@@ -104,7 +114,7 @@
     if (file?.source?.type === "method" && file.exampleSelection !== context.preset.id) {
       leaveDemo(target, where);
     } else if (!file || file.simulated && file.demoKey !== exampleKey(mode, target.settings)) {
-      makeDemo(mode, target, mode === "diffraction");
+      makeDemo(mode, target);
     }
   }
 
@@ -112,7 +122,10 @@
     if (dataByMode.has(mode)) return;
     const value = {settings: {...extra.models[mode]}, files: new Map(), examples: new Set(),
       pausedImports: new Map(), request: 0, message: "", text: ""};
-    if (mode === "diffraction") value.settings.incidence = "";
+    if (mode === "diffraction") {
+      value.settings = diffractionDefaults(value.settings.kind, value.settings.axis);
+      value.diffractionSettings = new Map();
+    }
     if (mode === "thermal") Object.assign(value.settings, {mass:"", ramp:""});
     if (!samples.methodEvidence(mode, value.settings.kind)) makeDemo(mode, value);
     dataByMode.set(mode, value);
@@ -123,7 +136,11 @@
     const wasExample = target.examples.has(slot(active, options()));
     const structural = active === "diffraction" ? ["axis", "kind"].includes(key) :
       active === "thermal" && key === "kind";
-    if (active === "thermal" && key === "kind" && value !== target.settings.kind) {
+    if (active === "diffraction" && structural && value !== target.settings[key]) {
+      const {kind, axis} = {...target.settings, [key]: value};
+      target.diffractionSettings.set(slot(active, options()), target.settings);
+      target.settings = target.diffractionSettings.get(slot(active, {kind, axis})) ?? diffractionDefaults(kind, axis);
+    } else if (active === "thermal" && key === "kind" && value !== target.settings.kind) {
       target.thermalSettings ??= new Map();
       target.thermalSettings.set(target.settings.kind, target.settings);
       target.settings = target.thermalSettings.get(value) ??
@@ -133,19 +150,9 @@
     }
     target.message = "";
     if (structural) target.request += 1;
-    if (active === "diffraction" && key === "axis") {
-      target.settings.tolerance = value === "q" ? .015 : .18;
-      target.settings.traceAt = value === "q" ? 1 : 13.95;
-      target.settings.traceWidth = value === "q" ? .065 : .55;
-    }
     if (structural && !record() && wasExample && active === "diffraction") target.examples.add(slot(active, options()));
     syncDemo(active, target);
-    if (active === "diffraction" && record()?.simulated) {
-      const sample = record();
-      if (key === "traceAt") sample.traceAt = value;
-      if (structural && sample.traceAt != null) target.settings.traceAt = sample.traceAt;
-    }
-    if (["kind", "axis", "axisSeries", "units", "wavelength"].includes(key)) {
+    if (["kind", "axis", "axisSeries", "units", "wavelength", "temperatureUnit", "qInputUnit", "toleranceMode"].includes(key)) {
       const keepFocus = document.activeElement === el(key);
       renderInputs();
       if (keepFocus) el(key)?.focus({preventScroll: true});
@@ -198,10 +205,10 @@
   function schema(mode, settings) {
     if (mode === "diffraction") {
       return settings.kind === "series" ?
-        t("formatThree", {frame: t(settings.axisSeries), x: diffractionAxis(settings)}) :
-        t("formatTwo", {x: diffractionAxis(settings), y: t("intensity")});
+        t("formatThree", {frame: t(settings.axisSeries), x: diffractionInputAxis(settings)}) :
+        t("formatTwo", {x: diffractionInputAxis(settings), y: t("intensity")});
     }
-    if (mode === "thermal") return t("formatTwo", {x: t("temperature"), y: signalLabel(mode, settings)});
+    if (mode === "thermal") return t("formatTwo", {x: thermalInputAxis(settings), y: signalLabel(mode, settings)});
     if (mode === "xps") return t("formatTwo", {x: t("energy"), y: t("intensity")});
     return t("formatD");
   }
@@ -221,9 +228,10 @@
       const q = settings.axis === "q";
       const unit = diffractionUnit(settings);
       help = "diffHelp";
-      formatSelection = (settings.kind === "series" ? " · " + t(settings.axisSeries) : "") + " · " + diffractionAxis(settings);
+      formatSelection = (settings.kind === "series" ? " · " + t(settings.axisSeries) : "") + " · " + diffractionInputAxis(settings);
       formats.append(fieldRow(select("kind", t("diffSetup"), [["series", t("diffSeries")], ["scan", t("diffSingle")]])),
         fieldRow(select("axis", t("diffAxis"), [["q", t("diffQ")], ["angle", t("diffAngle")]])));
+      if (q) formats.append(fieldRow(select("qInputUnit", t("qInputUnit"), Object.entries(qUnits))));
       if (settings.kind === "series") formats.append(fieldRow(select("axisSeries", t("seriesAxis"),
         [["seconds", t("seconds")], ["temperature", t("temperature")], ["indexer", t("indexer")]])));
       if (!q) parameters.append(fieldRow(number("wavelength", t("wavelength"), .05, 5)));
@@ -236,9 +244,11 @@
     } else if (active === "thermal") {
       const dsc = settings.kind === "dsc";
       help = dsc ? "dscHelp" : "tgaHelp";
-      formatSelection = " · " + (dsc ? "DSC" : "TGA") + " · " + thermalUnits[settings.units];
+      formatSelection = " · " + (dsc ? "DSC" : "TGA") + " · " + temperatureUnits[settings.temperatureUnit] +
+        " · " + thermalUnits[settings.units];
       formats.append(fieldRow(select("kind", t("thermalMode"), [["dsc", "DSC"], ["tga", "TGA"]]),
-        select("units", t("signalUnits"), dsc ? [["mW", "mW"], ["Wg", "W/g"]] : [["percent", "%"], ["mg", "mg"]])));
+        select("units", t("signalUnits"), dsc ? [["mW", "mW"], ["Wg", "W/g"]] : [["percent", "%"], ["mg", "mg"]])),
+        fieldRow(select("temperatureUnit", t("temperatureInputUnit"), Object.entries(temperatureUnits))));
       parameters.append(fieldRow(number("low", t("windowLow", {unit: "°C"}), -273.15, 3000, true),
         number("high", t("windowHigh", {unit: "°C"}), -273.15, 3000, true)));
       if (dsc) {
@@ -256,7 +266,11 @@
       if (settings.kind === "two") parameters.append(fieldRow(number("centerB", t("centerB"), 0, 2000)));
     } else {
       help = "saedHelp";
-      parameters.append(fieldRow(number("tolerance", t("tolerance", {unit: "Å"}), .0001, 1)));
+      const relative = settings.toleranceMode === "relative";
+      parameters.append(fieldRow(select("toleranceMode", t("toleranceMode"),
+        [["relative", t("relativeTolerance")], ["absolute", t("absoluteTolerance")]]),
+        relative ? number("relativeTolerance", t("tolerance", {unit: "%"}), .01, 10) :
+          number("tolerance", t("tolerance", {unit: "Å"}), .0001, 1)));
     }
     el("format-panel").hidden = !formats.firstElementChild;
     el("format-selection").textContent = formatSelection;
@@ -271,24 +285,43 @@
     el("status").dataset.error = String(!!error);
   }
 
-  function inputError(target, error) {
+  function renderInputHints(file, settings) {
+    const hints = Object.entries(file?.unitHints ?? {}).filter(([key, value]) => value && value !== settings[key]);
+    context.renderUnitHints(el("unit-hints"), hints.map(([key, value]) => ({
+      label: inputUnits[key][value],
+      apply() {
+        el("format-panel").open = true;
+        setField(key, value);
+        el(key)?.focus();
+      }
+    })));
+  }
+
+  function errorKey(error) {
     const key = error.message === "formatError" ? "extraFormatError" : error.message;
-    target.message = Object.hasOwn(window.PhaseExtraStrings, key) || Object.hasOwn(window.PhaseStrings, key) ? key : "readError";
+    return Object.hasOwn(window.PhaseExtraStrings, key) || Object.hasOwn(window.PhaseStrings, key) ? key : "readError";
+  }
+
+  function inputError(target, error) {
+    target.message = errorKey(error);
     if (target === state()) renderMessage();
   }
 
   function parse(mode, text, settings) {
     if (mode === "diffraction") return extra.parseDiffraction(text, settings);
     if (mode === "saed") return extra.parseSpacings(text);
+    if (mode === "thermal") return extra.parseThermal(text);
     const data = phase.parse(text, "raman");
-    const min = mode === "thermal" ? -273.15 : 0, max = mode === "thermal" ? 3000 : 2000;
-    if (data.points[0][0] < min || data.points.at(-1)[0] > max) throw Error("axisError");
+    if (data.points[0][0] < 0 || data.points.at(-1)[0] > 2000) throw Error("axisError");
     return data;
   }
 
   function install(mode, target, where, name, text) {
-    const data = parse(mode, text, target.settings);
-    target.files.set(where, {data, name, simulated:false, frame:0});
+    const settings = target.settings;
+    const data = parse(mode, text, settings);
+    const unitHints = mode === "thermal" ? extra.thermalUnitHints(data, settings.kind) :
+      mode === "diffraction" ? {qInputUnit: extra.diffractionInputHint(data, settings)} : null;
+    target.files.set(where, {data, unitHints, name, simulated:false, frame:0});
     target.pausedImports.delete(where);
     target.examples.delete(where);
     target.message = "";
@@ -379,12 +412,16 @@
       const {group: ref, supporting} = option;
       const lines = supporting.length + " / " + (spacings ? peakCount : option.inRange.length);
       const preview = node("details", null, "phase-extra-candidate");
-      preview.append(node("summary", ref.name + " · " + lines + (ref.spaceGroup ? " · " + ref.spaceGroup : "")));
-      preview.append(node("p", [ref.model, ref.kind, ref.location].filter(Boolean).join(" · "), "phase-note"));
+      preview.append(node("summary", [ref.name, ref.model, lines, ref.spaceGroup,
+        option.ambiguous ? t("spacingsAmbiguous") : ""].filter(Boolean).join(" · ")));
+      preview.append(node("p", [ref.kind, ref.location].filter(Boolean).join(" · "), "phase-note"));
+      if (!spacings && option.strongestMissing) preview.append(node("p", t("strongestMissing"), "phase-note"));
       if (ref.url) preview.append(sourceLink(t("source"), ref.url));
       const rows = supporting.slice().sort((a, b) => a.peak.x - b.peak.x).map(hit =>
-        [fmt(hit.peak.x, 4), fmt(hit.line.center, 4), fmt(hit.centerOffset, 4), hit.line.label || "—"]);
-      preview.append(table([t("observed"), t("band"), t("delta"), "hkl"], rows, ref.name));
+        [fmt(hit.peak.x, 4), fmt(hit.line.center, 4), fmt(hit.centerOffset, 4),
+          ...(spacings ? [fmt(100 * hit.centerOffset / hit.line.d, 3)] : []), hit.line.label || "—"]);
+      preview.append(table([t("observed"), t("band"), spacings ? "Δd (Å)" : t("delta"),
+        ...(spacings ? ["Δd (%)"] : []), "hkl"], rows, ref.name));
       group.append(preview);
     }
     return group;
@@ -470,7 +507,12 @@
   }
 
   function diffraction(file, settings) {
-    const {frames} = file.data;
+    let frames = file.data.frames;
+    if (!file.simulated) {
+      const convertQ = settings.axis === "q" && settings.qInputUnit === "nm^-1";
+      frames = convertQ ? (file.framesInAngstrom ??= extra.diffractionFrames(file.data, "q", "nm^-1")) :
+        extra.diffractionFrames(file.data, settings.axis, settings.qInputUnit);
+    }
     const frame = frames[file.frame];
     const match = phase.analyze(frame.points, null, "xrd", extra.diffractionSettings(settings), library);
     const output = [
@@ -480,20 +522,28 @@
     const axis = diffractionAxis(settings);
     const mainPlot = chartOptions(frame.points, axis, t("intensity"), {peaks: match.peaks});
     if (settings.kind === "scan") return {plot: mainPlot, output, match};
-    file.map ??= extra.heatmap(frames);
-    const key = [settings.tolerance, settings.traceAt, settings.traceWidth].join("/");
+    if (file.mapFrames !== frames) {
+      file.map = extra.heatmap(frames);
+      file.mapFrames = frames;
+      file.track = null;
+    }
+    const key = [settings.traceAt, settings.traceWidth].join("/");
     if (file.track?.key !== key) file.track = {key, rows: extra.track(frames, settings)};
-    const tracked = file.track.rows.filter(row => row.match);
-    output.unshift(node("p", t("tracked", {n: tracked.length, total: frames.length}), "phase-note"));
-    return {plot: mainPlot, output, match, tracked, tracking: file.track.rows,
-      secondary: tracked.length ? chartOptions(tracked.map(row => [row.index, row.match.y]), t(settings.axisSeries), t("intensity"), {scatter: true}) : null,
+    const covered = file.track.rows.filter(row => row.covered);
+    output.unshift(node("p", t("tracked", {n: covered.length, total: frames.length,
+      detected: covered.filter(row => row.detected).length}), "phase-note"));
+    const integrated = covered.map(row => [row.index, row.area]);
+    return {plot: mainPlot, output, match, tracking: file.track.rows,
+      secondary: integrated.length ? chartOptions(integrated, t(settings.axisSeries),
+        t("trackArea", {unit: diffractionUnit(settings)}), {scatter: true}) : null,
       secondaryTitle: "featureTrack"};
   }
 
   function thermal(file, settings) {
     const dsc = settings.kind === "dsc";
-    const result = dsc ? extra.dsc(file.data, settings) : extra.tga(file.data, settings);
-    const direction = file.data.direction;
+    const data = file.simulated ? file.data : extra.thermalData(file.data, settings.temperatureUnit);
+    const result = dsc ? extra.dsc(data, settings) : extra.tga(data, settings);
+    const direction = data.direction;
     const temp = x => Number.isFinite(x) ? fmt(x, 2) + " °C" : "—";
     const temperature = t("temperature");
     const y = signalLabel(active, settings);
@@ -506,7 +556,7 @@
           t(settings.units === "mW" ? "dscNeedsMassRamp" : "dscNeedsRamp") : fmt(result.enthalpy) + " J/g"],
         [t("heatEvent"), result.interiorPeak && result.kind ? t(result.kind) : "—"]
       ]);
-      return {thermal: result, output: [directionMessage, cards], plot: chartOptions(file.data.points, temperature, y, {
+      return {thermal: result, output: [directionMessage, cards], plot: chartOptions(data.points, temperature, y, {
         peaks: result.interiorPeak ? [result.peak] : [], curves: [{points: result.baseline, color: "phase-fit", dashed: true}]
       }), legend: [["baseline", "phase-fit", true]]};
     }
@@ -520,7 +570,7 @@
         [t("startTemp"), t("endTemp"), t("peakTemp") + " (°C)", t("dtgSlope"), t("lossPct")], rows, t("massStages")
       ));
     } else output.push(node("p", t("noMassStage"), "phase-note"));
-    return {thermal: result, output, plot: chartOptions(file.data.points, temperature, y),
+    return {thermal: result, output, plot: chartOptions(data.points, temperature, y),
       secondary: chartOptions(result.dtg, temperature, t("dtgSlope")), secondaryTitle: "dtg"};
   }
 
@@ -550,7 +600,9 @@
 
   function saed(file, settings) {
     const points = file.data.points;
-    const result = phase.compareSpacings(points, settings.tolerance, library);
+    const relative = settings.toleranceMode === "relative";
+    const result = phase.compareSpacings(points, relative ? settings.relativeTolerance : settings.tolerance,
+      library, settings.toleranceMode);
     const top = result.candidates[0];
     return {match: result, plot: chartOptions(points, t("dAxis"), t(file.data.intensities ? "intensity" : "sticks"), {sticks: true, reverse: true}),
       output: [metrics([[t("listedSpacings"), String(points.length)], [t("matches"), top ? top.supporting.length + " / " + points.length : "0 / " + points.length]]),
@@ -558,8 +610,10 @@
   }
 
   function fallbackPlot(file, settings) {
-    if (active === "diffraction") return chartOptions(file?.data.frames?.[file.frame]?.points, diffractionAxis(settings), t("intensity"));
-    if (active === "thermal") return chartOptions(file?.data.points, t("temperature"), signalLabel(active, settings));
+    if (active === "diffraction") return chartOptions(file?.data.frames?.[file.frame]?.points,
+      file?.simulated ? diffractionAxis(settings) : diffractionInputAxis(settings), t("intensity"));
+    if (active === "thermal") return chartOptions(file?.data.points,
+      file?.simulated ? t("temperature") : thermalInputAxis(settings), signalLabel(active, settings));
     if (active === "xps") return chartOptions(file?.data.points?.map(([x, y]) => [x + settings.correction, y]), t("energy"), t("intensity"), {reverse: true});
     return chartOptions(file?.data.points, t("dAxis"), t("intensity"), {sticks: true, reverse: true});
   }
@@ -596,7 +650,7 @@
     lastResult = null;
     if (file) {
       try { lastResult = renderResult[active](file, settings); }
-      catch (error) { errorText = Object.hasOwn(window.PhaseExtraStrings, error.message) ? t(error.message) : t("readError"); }
+      catch (error) { errorText = t(errorKey(error)); }
     }
     el("analysis-status").textContent = errorText;
     el("result-jump").hidden = !lastResult;
@@ -625,6 +679,7 @@
     plot.draw(lastResult?.plot ?? fallbackPlot(file, settings));
     legend(file ? [[file.simulated ? "simulatedCurve" : "sampleCurve", "phase-sample"], ...(lastResult?.legend ?? [])] : []);
     el("export").disabled = !lastResult;
+    renderInputHints(file, settings);
     renderMessage();
     methodInfo(active === "thermal" ? settings.kind : active);
   }
@@ -640,38 +695,54 @@
   function exportRows(result, file, settings) {
     if (active === "diffraction") {
       const {frames} = file.data;
+      const series = settings.kind === "series";
       const positionUnit = settings.axis === "q" ? "A^-1" : "degree_2theta";
-      const diffractionRow = (rowType, at, peak) => [
-        rowType, settings.kind === "series" ? settings.axisSeries : "", settings.kind === "series" ? at : "",
+      const inputUnit = settings.axis === "q" && !file.simulated ? settings.qInputUnit : positionUnit;
+      const diffractionRow = (rowType, at, peak = {}, track) => [
+        rowType, series ? settings.axisSeries : "", series ? at : "",
         positionUnit, settings.axis === "angle" ? settings.wavelength : "", settings.incidence, settings.tolerance,
-        peak?.x, peak?.y, peak ? phase.spacing(peak.x, settings.wavelength, settings.axis) : "",
-        peak?.prominence, matchNames(peak ?? {}), matchUrls(peak ?? {})
+        peak.x, peak.y, Number.isFinite(peak.x) ? phase.spacing(peak.x, settings.wavelength, settings.axis) : "",
+        peak.prominence, matchNames(peak), matchUrls(peak), inputUnit, settings.substrate,
+        series ? settings.traceAt : "", series ? settings.traceWidth : "", track?.covered,
+        track?.detected, track?.area, track?.height, peak.status, peak.wideBand, ...phase.referenceEvidence(peak)
       ];
       const rows = result.match.peaks.map(peak => diffractionRow("selected_scan", frames[file.frame].index, peak));
-      for (const frame of result.tracking ?? []) rows.push(diffractionRow("target_track", frame.index, frame.match));
+      for (const frame of result.tracking ?? []) {
+        rows.push(diffractionRow("target_track", frame.index, {x: frame.position, y: frame.intensity}, frame));
+      }
       return {name: "diffraction-results", header: [
         "record", "series_coordinate_type", "series_coordinate", "x_unit", "wavelength_A", "incidence_angle_deg",
-        "match_tolerance", "peak_position", "intensity", "d_A", "prominence", "references", "sources"
+        "match_tolerance", "peak_position", "intensity", "d_A", "prominence", "references", "sources",
+        "x_input_unit", "substrate_filter", "track_center", "track_half_width", "track_window_covered",
+        "track_detected", "track_area", "track_peak_height", "reference_status", "wide_band",
+        ...phase.referenceEvidenceHeaders
       ], rows};
     }
-    if (active === "saed") return {name: "saed-spacings", header: ["d_A", "intensity", "tolerance_A", "status", "references", "sources"],
-      rows: result.match.peaks.map(peak => [peak.x, file.data.intensities ? peak.y : "", settings.tolerance,
-        peak.status, matchNames(peak), matchUrls(peak)])};
+    if (active === "saed") {
+      const relative = settings.toleranceMode === "relative";
+      return {name: "saed-spacings", header: ["d_A", "intensity", "tolerance_A", "status", "references", "sources",
+        "tolerance_mode", "tolerance_pct", ...phase.referenceEvidenceHeaders],
+        rows: result.match.peaks.map(peak => [peak.x, file.data.intensities ? peak.y : "", relative ? "" : settings.tolerance,
+          peak.status, matchNames(peak), matchUrls(peak), settings.toleranceMode, relative ? settings.relativeTolerance : "",
+          ...phase.referenceEvidence(peak, true)])};
+    }
     if (active === "thermal") {
       const thermal = result.thermal;
+      const temperatureUnit = temperatureUnits[file.simulated ? "C" : settings.temperatureUnit];
       if (settings.kind === "dsc") return {name: "dsc-results", header: ["temperature_C", "raw_heat_flow", "heat_flow_unit", "linear_baseline",
-        "corrected_heat_flow", "ramp_C_per_min", "mass_mg", "input_heat_flow_sign", "onset_C", "peak_C", "enthalpy_endotherm_positive_J_g"],
+        "corrected_heat_flow", "ramp_C_per_min", "mass_mg", "input_heat_flow_sign", "onset_C", "peak_C",
+        "enthalpy_endotherm_positive_J_g", "temperature_input_unit"],
         rows: thermal.scan.map(([x, y], i) => [x, y, settings.units === "mW" ? "mW" : "W/g", thermal.baseline[i][1],
           thermal.corrected[i][1], settings.ramp, settings.units === "mW" ? settings.mass : "", settings.sign,
-          thermal.onset, thermal.interiorPeak ? thermal.peak.x : "", thermal.enthalpy])};
+          thermal.onset, thermal.interiorPeak ? thermal.peak.x : "", thermal.enthalpy, temperatureUnit])};
       return {name: "tga-results", header: ["record", "temperature_C", "raw_mass", "raw_mass_unit", "mass_percent",
-        "dtg_percent_per_C", "window_loss_pct_points", "stage_from_C", "stage_to_C", "stage_loss_pct_points"],
-        rows: thermal.scan.map(([x, y], i) => ["scan", x, y, settings.units === "percent" ? "%" : "mg",
-          thermal.curve[i][1], thermal.dtg[i][1], thermal.loss])
+        "dtg_percent_per_C", "window_loss_pct_points", "stage_from_C", "stage_to_C", "stage_loss_pct_points", "temperature_input_unit"],
+        rows: thermal.scan.map(([x, y], i) => ["scan", x, y, thermalUnits[settings.units],
+          thermal.curve[i][1], thermal.dtg[i][1], thermal.loss, "", "", "", temperatureUnit])
           .concat(thermal.stages.map(stage => {
             const forward = file.data.direction > 0;
             return ["stage", stage.peak, "", "", "", stage.rate, thermal.loss,
-              forward ? stage.from : stage.to, forward ? stage.to : stage.from, stage.loss];
+              forward ? stage.from : stage.to, forward ? stage.to : stage.from, stage.loss, temperatureUnit];
           }))};
     }
     const fit = result.xps;
@@ -734,15 +805,11 @@
     } else {
       if (file && !file.simulated) {
         target.pausedImports.set(where, {file, settings: {...settings}});
-        target.settings = {...extra.models[active]};
-        if (active === "diffraction") Object.assign(target.settings, {
-          kind: settings.kind, axis: settings.axis, axisSeries: settings.axisSeries, incidence: "",
-          tolerance: settings.axis === "q" ? .015 : .18, traceAt: settings.axis === "q" ? 1 : 13.95,
-          traceWidth: settings.axis === "q" ? .065 : .55
-        });
+        target.settings = active === "diffraction" ?
+          {...diffractionDefaults(settings.kind, settings.axis), axisSeries: settings.axisSeries} : {...extra.models[active]};
         if (active === "thermal") Object.assign(target.settings, {kind: settings.kind, units: settings.kind === "dsc" ? "mW" : "percent"});
       }
-      makeDemo(active, target);
+      makeDemo(active, target, true);
     }
     renderInputs();
     render();

@@ -8,18 +8,18 @@
   <title>物相与光谱分析 · Weiwei Zuo</title>
   <link rel="icon" href="./assets/weiwei-zuo-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css?v=4963ac18c523">
-  <link rel="stylesheet" href="./phase-analysis.css?v=b430bef17b47">
+  <link rel="stylesheet" href="./phase-analysis.css?v=d8bca098f481">
   <script defer src="./phase-reference.js?v=7ed87ef5cb53"></script>
-  <script defer src="./phase-model.js?v=d6d51dae2cbb"></script>
+  <script defer src="./phase-model.js?v=6c1768ab442f"></script>
   <script defer src="./phase-samples.js?v=8b41fa1bdd55"></script>
-  <script defer src="./phase-strings.js?v=768bdf6c3d5d"></script>
+  <script defer src="./phase-strings.js?v=e06edf2464cc"></script>
   <script defer src="./phase-sample-strings.js?v=ee7598c29728"></script>
   <script defer src="./phase-plot.js?v=22aefdc91e13"></script>
   <link rel="stylesheet" href="./phase-extra.css?v=004de84131f4">
-  <script defer src="./phase-extra-model.js?v=25e473c4e7fa"></script>
-  <script defer src="./phase-extra-strings.js?v=389722602c3e"></script>
-  <script defer src="./phase-extra.js?v=f26e4cd6fa92"></script>
-  <script defer src="./phase-analysis.js?v=92289987ee6a"></script>
+  <script defer src="./phase-extra-model.js?v=1f1217844ba6"></script>
+  <script defer src="./phase-extra-strings.js?v=1c67b2a0e468"></script>
+  <script defer src="./phase-extra.js?v=f188fe030afd"></script>
+  <script defer src="./phase-analysis.js?v=43430e34197b"></script>
 </head>
 <body class="phase-page">
   <a class="skip-link" href="#phase-main" data-t="skip">跳转到分析区</a>
@@ -111,6 +111,7 @@
             <button id="phase-clear" class="phase-clear" type="button" data-aria="clear" aria-label="清除样品" title="清除样品">×</button>
           </div>
           <p id="phase-import-status" class="phase-message" role="status" aria-live="polite"></p>
+          <div id="phase-unit-hints" class="phase-unit-hints" aria-live="polite"></div>
         </section>
 
         <details class="phase-settings" id="phase-settings-panel" open>
@@ -242,6 +243,7 @@
           <button id="phase-extra-clear" class="phase-clear" type="button" data-aria="clear" aria-label="清除样品">×</button>
         </div>
         <p id="phase-extra-status" class="phase-message" role="status" aria-live="polite"></p>
+        <div id="phase-extra-unit-hints" class="phase-unit-hints" aria-live="polite"></div>
         <details class="phase-settings" id="phase-extra-settings-panel" open>
           <summary data-t="settings">分析参数</summary>
           <p class="phase-note" id="phase-extra-help"></p>

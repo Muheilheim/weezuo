@@ -27,6 +27,7 @@
   const fmt = (value, precision = digits()) => Number.isFinite(value) ?
     new Intl.NumberFormat(locale(), {maximumFractionDigits: precision, useGrouping: false}).format(value) : "—";
   const spectrumLabel = () => t(mode === "ftir" ? current().settings.ordinate : "intensity");
+  const excitation = state => state.sample?.simulated ? state.sample.laser : state.settings.laser;
 
   function node(tag, content, className) {
     const element = document.createElement(tag);
@@ -185,7 +186,6 @@
     state.exampleId = selected.id;
     state.referenceID = example?.source.group.id ?? null;
     state.search = "";
-    if (activeMode === "raman") state.settings.laser = example?.laser ?? "";
     recompute(state, activeMode);
     return true;
   }
@@ -193,6 +193,20 @@
   function setMessage(id, key, error, args) {
     el(id).textContent = key ? t(key, args) : "";
     el(id).dataset.error = String(!!error);
+  }
+
+  function renderUnitHints(host, hints) {
+    const signature = JSON.stringify([lang, ...hints.map(hint => hint.label)]);
+    if (host.dataset.hints === signature) return;
+    host.dataset.hints = signature;
+    host.replaceChildren(...hints.map(({label, apply}) => {
+      const item = node("div");
+      const action = node("button", t("useUnitHint", {value: label}), "phase-link-button");
+      action.type = "button";
+      action.addEventListener("click", apply);
+      item.append(node("p", t("importUnitHint", {value: label}), "phase-note"), action);
+      return item;
+    }));
   }
 
   function renderMessages() {
@@ -269,7 +283,8 @@
     } else if (mode === "ftir") {
       el("ordinate").value = settings.ordinate;
     } else {
-      el("laser").value = settings.laser;
+      el("laser").value = excitation(current()) || "";
+      el("laser").readOnly = !!current().sample?.simulated;
     }
     el("markers").checked = current().markers;
   }
@@ -299,7 +314,7 @@
       context.push(t(sample.simulated ? "simulated" : "imported"));
       context.push(fmt(sample.points[0][0]) + "–" + fmt(sample.points.at(-1)[0]) + " " + unit());
       if (mode === "xrd") context.push("λ " + fmt(settings.wavelength, 5) + " Å");
-      if (mode === "raman" && settings.laser) context.push("λ " + fmt(Number(settings.laser), 2) + " nm");
+      if (mode === "raman" && excitation(current())) context.push("λ " + fmt(Number(excitation(current())), 2) + " nm");
       if (mode === "ftir") context.push(spectrumLabel());
     }
     el("result-context").textContent = context.join(" · ");
@@ -317,6 +332,15 @@
     el("blank-legend").querySelector("[data-t]").textContent = t(blank?.simulated ? "blankDemoCurve" : "blankCurve");
     el("peaks-jump").hidden = !sample;
     el("export").disabled = !result?.peaks.length;
+    const hint = sample?.ordinateHint;
+    renderUnitHints(el("unit-hints"), mode === "ftir" && hint && hint !== settings.ordinate ? [{
+      label: t(hint),
+      apply() {
+        el("ordinate").value = hint;
+        applySettings();
+        el("ordinate").focus();
+      }
+    }] : []);
   }
 
   function recompute(state, activeMode) {
@@ -387,6 +411,7 @@
     const meta = mode === "xrd" ? [group.model, group.spaceGroup, typeText(group)].filter(Boolean) :
       [group.laser ? t("refExcitation", {value: group.laser}) : "", typeText(group)].filter(Boolean);
     if (candidate.supporting.length < 2) meta.push(t("singlePeak"));
+    if (candidate.strongestMissing) meta.push(t("strongestMissing"));
     button.append(node("strong", group.name), node("span", candidate.supporting.length + " / " + candidate.inRange.length,
       "phase-ratio"), node("small", meta.join(" · ")));
     button.setAttribute("aria-label", group.name + " · " + supportText(candidate) + " · " + meta.join(" · "));
@@ -452,7 +477,8 @@
       masked: masked ? t("blankMasked", {n: masked}) : ""
     });
     panel.append(node("p", coverage, "phase-note"));
-    const givenLaser = current().settings.laser;
+    if (candidate.strongestMissing) panel.append(node("p", t("strongestMissing"), "phase-note"));
+    const givenLaser = mode === "raman" ? excitation(current()) : "";
     const refLaser = Number(group.laser);
     if (givenLaser && Number.isFinite(refLaser) && refLaser > 0 && Math.abs(Number(givenLaser) - refLaser) > 1) {
       panel.append(node("p", t("laserDifferent"), "phase-note"));
@@ -527,15 +553,15 @@
       if (mode === "xrd") row.insertCell().textContent = fmt(model.spacing(peak.x, state.settings.wavelength), 4);
       row.insertCell().textContent = fmt(peak.y, 5);
       const assignment = row.insertCell();
-      if (!peak.references.length) {
-        assignment.textContent = status(peak);
-        continue;
-      }
+      if (!peak.references.length) assignment.textContent = status(peak);
+      if (peak.wideBand) assignment.append(node("p", t("wideBand"), "phase-note"));
+      if (!peak.references.length) continue;
       const detail = node("details", null, "phase-peak-ref");
       detail.append(node("summary", status(peak)));
       const labels = node("div", null, "phase-ref-items");
       for (const entry of peak.references) {
-        const button = node("button", entry.name + " · " + bandPosition(entry.hit.line) + " " + unit(), "phase-link-button");
+        const parts = [entry.name, mode === "xrd" ? entry.group.model : "", bandPosition(entry.hit.line) + " " + unit()];
+        const button = node("button", parts.filter(Boolean).join(" · "), "phase-link-button");
         button.type = "button";
         button.addEventListener("click", () => {
           const candidate = state.result.candidates.find(item => item.group.id === entry.id);
@@ -568,7 +594,7 @@
 
   function render() {
     if (!basic()) {
-      PhaseExtras.show(mode, {t, locale: locale(), openCsv: showCsv, preset:selected, exampleName, renderProvenance});
+      PhaseExtras.show(mode, {t, locale: locale(), openCsv: showCsv, preset:selected, exampleName, renderProvenance, renderUnitHints});
       return;
     }
     if (refreshDemo(current(), mode)) {
@@ -588,18 +614,23 @@
     const data = {points: parsed.points, name, pasted, simulated: false};
     if (target === "sample" && activeMode === "ftir" && state.settings.ordinate === "transmittance" &&
       data.points.some(point => point[1] <= 0)) throw Error("transmittanceError");
-    state[target] = data;
     if (target === "sample") {
+      if (activeMode === "ftir") data.ordinateHint = model.ftirOrdinateHint(parsed);
+      if (activeMode === "raman" && state.sample) state.settings.laser = "";
       state.exampleActive = false;
       state.pausedImport = null;
       if (state.blank?.simulated) state.blank = null;
     }
+    state[target] = data;
     state.referenceID = null;
     const message = parsed.duplicates ? {key: "duplicates", args: {n: parsed.duplicates}} : null;
     if (target === "sample") state.lastImport = message;
     else state.lastSettings = message;
     recompute(state, activeMode);
-    if (mode === activeMode) render();
+    if (mode === activeMode) {
+      if (target === "sample") settingsInputs();
+      render();
+    }
   }
 
   function inputError(state, target, error) {
@@ -643,7 +674,7 @@
           throw Error("transmittanceError");
         }
       }
-      if (mode === "raman") {
+      if (mode === "raman" && !state.sample?.simulated) {
         if (!el("laser").checkValidity()) throw Error("rangeError");
         settings.laser = el("laser").value;
       }
@@ -670,18 +701,20 @@
       "technique", "data_source", "sample", "x", "x_unit", "y_raw", "y_type", "d_A",
       "xray_wavelength_A", "excitation_nm", "tolerance", "height_threshold_pct",
       "blank_substrate", "reference_status", "reference_groups", "reference_sources",
-      "example_material", "example_phase_model", "example_provenance", "example_source"
+      "example_material", "example_phase_model", "example_provenance", "example_source",
+      "wide_band", "substrate_filter", ...model.referenceEvidenceHeaders
     ];
     const rows = state.result.peaks.map(peak => [
       mode, state.sample.simulated ? "simulated" : "imported", datasetName(),
       peak.x, mode === "xrd" ? "degree_2theta" : "cm^-1", peak.y, state.settings.ordinate || "intensity",
       mode === "xrd" ? model.spacing(peak.x, state.settings.wavelength) : "",
-      state.settings.wavelength, state.settings.laser, state.settings.tolerance, state.settings.threshold,
+      state.settings.wavelength, mode === "raman" ? excitation(state) : "", state.settings.tolerance, state.settings.threshold,
       state.blank ? state.blank.simulated ? "simulated" : state.blank.name : "",
       peak.status, peak.references.map(item => item.id + " " + item.name).join(" | "),
       Array.from(new Set(peak.references.map(item => item.group.url).filter(Boolean))).join(" | "),
       state.sample.preset?.material.key, state.sample.source?.compositionOnly ? "" : state.sample.preset?.ref,
-      state.sample.source?.type, state.sample.source?.url
+      state.sample.source?.type, state.sample.source?.url, peak.wideBand, state.settings.substrate,
+      ...model.referenceEvidence(peak)
     ]);
     showCsv(mode + "-peaks.csv", header, rows, "csvTitle");
   }
@@ -795,8 +828,10 @@
     state.exampleActive = false;
     state.lastImport = null;
     state.requests.sample += 1;
+    if (mode === "raman") state.settings.laser = "";
     if (state.blank?.simulated) state.blank = null;
     recompute(state, mode);
+    settingsInputs();
     render();
     el("file").focus();
   });

@@ -120,6 +120,14 @@
 }
 .phase-message:not(:empty) { margin: 8px 0 0; }
 .phase-message[data-error="true"] { color: var(--phase-reference); }
+.phase-unit-hints > div {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--soft);
+}
+.phase-unit-hints .phase-note { margin: 0 0 4px; }
 .phase-drop {
   display: grid;
   justify-items: center;
