@@ -19,20 +19,20 @@
   <meta property="og:locale" content="zh_CN">
   <title>左巍巍（Weiwei Zuo）| 钙钛矿光伏</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./assets/weiwei-zuo-icon.svg">
-  <link rel="stylesheet" href="./styles.css?v=4963ac18c523">
+  <link rel="stylesheet" href="./styles.css?v=1eff3cc10d7e">
   <link rel="alternate" hreflang="en" href="https://muheilheim.github.io/weezuo/">
   <link rel="alternate" hreflang="de" href="https://muheilheim.github.io/weezuo/de.html">
   <link rel="alternate" hreflang="zh-CN" href="https://muheilheim.github.io/weezuo/zh.html">
   <link rel="alternate" hreflang="x-default" href="https://muheilheim.github.io/weezuo/">
-  <script defer src="./i18n.js?v=c0f5209e2efa"></script>
+  <script defer src="./i18n.js?v=d9e24635a512"></script>
   <script defer src="./profile.js?v=97cbedcf37a3"></script>
   <script defer src="./publications.js?v=d4b25a7fa334"></script>
-  <script defer src="./app.js?v=a624c6fcf345"></script>
-  <link rel="stylesheet" href="./resistance-lab.css?v=e8a22ecb0425">
+  <script defer src="./app.js?v=cd2ed5340677"></script>
+  <link rel="stylesheet" href="./resistance-lab.css?v=fb5e96744d3f">
   <script defer src="./csv-export.js?v=f957c0c2aa8f"></script>
   <script defer src="./resistance-model.js?v=f75575c6beba"></script>
-  <script defer src="./resistance-lab.js?v=5ccb7c693978"></script>
-  <link rel="stylesheet" href="./spectral-tools.css?v=1b9dd854fb6a">
+  <script defer src="./resistance-lab.js?v=b6ce370a3eb8"></script>
+  <link rel="stylesheet" href="./spectral-tools.css?v=14554e0ca37e">
   <script defer src="./solar-spectrum.js?v=75fdae03298f"></script>
   <script defer src="./spectral-model.js?v=a435ff0e4b3c"></script>
   <script defer src="./pl-voltage-model.js?v=77e765598672"></script>
@@ -49,7 +49,7 @@
   <script defer src="./pl-pseudo-jv-model.js?v=a3b6ccb389dc"></script>
   <script defer src="./pl-pseudo-jv.js?v=584c2c3fe7b2"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"左巍巍","alternateName":"Weiwei Zuo","honorificPrefix":"博士","jobTitle":"Postdoctoral Researcher","affiliation":{"@type":"Organization","name":"Institute for Photovoltaics, University of Stuttgart","url":"https://www.ipv.uni-stuttgart.de/"},"sameAs":["https://www.ipv.uni-stuttgart.de/en/institute/team/Zuo/","https://scholar.google.com/citations?user=ynl-iTQAAAAJ&hl=en","https://orcid.org/0000-0002-9135-1628"],"email":"weiwei.zuo@ipv.uni-stuttgart.de"}</script>
-<link rel="stylesheet" href="./calculator-layout.css?v=8dc3f1fa5ef8">
+<link rel="stylesheet" href="./calculator-layout.css?v=b324d25aff28">
 <script defer src="./measurement-model.js?v=73c1d2336c94"></script>
 <script defer src="./measurement-tools.js?v=588a5b37761f"></script>
 <script defer src="./electrical-model.js?v=c300a367e66d"></script>
@@ -57,7 +57,7 @@
 <script defer src="./characterization-link.js?v=6464227fb08e"></script>
 <script defer src="./dark-jv-model.js?v=10f0facb9f0c"></script>
 <script defer src="./dark-jv-tools.js?v=85cc5e776644"></script>
-<script defer src="./calculator-layout.js?v=6ba25044bd08"></script>
+<script defer src="./calculator-layout.js?v=a60c06436b6b"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳转到正文</a>
@@ -70,12 +70,14 @@
   <header class="header">
     <div class="header-inner wrap">
       <a href="#home" class="brand" aria-label="左巍巍的主页"><img class="brand-mark" src="./assets/weiwei-zuo-logo.png" width="1846" height="852" alt="" decoding="async"><span>左巍巍<span class="brand-subtitle">研究与论文</span></span></a>
-      <nav id="navigation" class="nav" aria-label="主导航"><a href="#about">关于</a><a href="#research">研究</a><a href="#solar-cell-tools">工具</a><a href="#publications">论文</a><a href="#updates">动态</a><a href="#contact">联系</a><span class="language-switch" role="group" aria-label="语言"><a data-language="en" href="./index.html" lang="en">EN</a><a data-language="de" href="./de.html" lang="de">DE</a><a data-language="zh" href="./zh.html" lang="zh-CN" aria-current="page">中文</a></span></nav>
+      <nav id="navigation" class="nav" aria-label="主导航"><a href="#research">研究</a><a href="#publications">论文</a><a href="#about">关于</a><a href="#updates">动态</a><a href="#contact">联系</a></nav>
+      <nav class="drawing-navigation" aria-label="科研工作区">
+        <a class="drawing-nav-link calculators-nav-link" href="#solar-cell-tools">光伏计算器</a>
+        <a class="drawing-nav-link" href="./drawing.html?lang=zh"><span>绘图</span></a>
+        <a class="drawing-nav-link phase-nav-link" href="./phase-analysis.html?lang=zh"><span>物相分析</span></a>
+      </nav>
       <div class="header-actions">
-        <nav class="drawing-navigation" aria-label="科研工作区">
-          <a class="drawing-nav-link phase-nav-link" href="./phase-analysis.html?lang=zh"><span>物相分析</span><span aria-hidden="true">→</span></a>
-          <a class="drawing-nav-link" href="./drawing.html?lang=zh"><span>绘图</span><span aria-hidden="true">→</span></a>
-        </nav>
+        <span class="language-switch" role="group" aria-label="语言"><a data-language="en" href="./index.html" lang="en">EN</a><a data-language="de" href="./de.html" lang="de">DE</a><a data-language="zh" href="./zh.html" lang="zh-CN" aria-current="page">中文</a></span>
         <button class="icon-button" id="theme-button" type="button" aria-label="切换到深色模式" aria-pressed="false"><svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20.8 13.2A8.5 8.5 0 0 1 10.8 3.1a8.6 8.6 0 1 0 10 10.1Z"/></svg><svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
       </div>
     </div>
@@ -122,18 +124,17 @@
     </section>
 
     <section id="solar-cell-tools" class="resistance-section wrap" aria-labelledby="resistance-title">
-      <div class="section-heading"><div><p class="section-kicker">交互式光伏工具</p><h2 id="resistance-title">太阳能电池 <em>计算器。</em></h2></div></div>
+      <div class="section-heading"><div><h2 id="resistance-title">太阳能电池 <em>计算器。</em></h2></div></div>
       <p class="resistance-intro">分析太阳能电池的理论上限、光谱、J–V 曲线、阻抗及空间电荷限制电流。</p>
-      <a class="phase-tool-entry" href="./phase-analysis.html?lang=zh"><strong>物相与光谱分析</strong><small>XRD · FTIR · 拉曼 · DSC/TGA · XPS · SAED</small><span aria-hidden="true">→</span></a>
       <div class="pv-tabs" role="tablist" aria-label="太阳能电池计算器">
-        <button id="pv-tab-bandgap" type="button" role="tab" data-pv-tool="bandgap-jsc" aria-selected="false" aria-controls="bandgap-jsc" tabindex="-1"><span>01 / 光谱极限</span>Bandgap → Jsc &amp; Voc</button>
-        <button id="pv-tab-eqe" type="button" role="tab" data-pv-tool="eqe-integration" aria-selected="false" aria-controls="eqe-integration" tabindex="-1"><span>02 / 光谱响应</span>EQE 积分</button>
-        <button id="pv-tab-resistance" type="button" role="tab" data-pv-tool="solar-cell-tools" aria-selected="true" aria-controls="resistance-panel"><span>03 / 综合</span>串联与并联电阻综合计算器</button>
-        <button id="pv-tab-pl" type="button" role="tab" data-pv-tool="pl-voltage" aria-selected="false" aria-controls="pl-voltage" tabindex="-1"><span>04 / 光致发光</span>PL → 内部等效电压</button>
-        <button id="pv-tab-trpl" type="button" role="tab" data-pv-tool="trpl" aria-selected="false" aria-controls="trpl" tabindex="-1"><span>05 / 时间分辨</span>TRPL → 衰减与电压</button>
-        <button id="pv-tab-jv" type="button" role="tab" data-pv-tool="jv-analysis" aria-selected="false" aria-controls="jv-analysis" tabindex="-1"><span>06 / 实测曲线</span>J–V 参数提取</button>
-        <button id="pv-tab-eis" type="button" role="tab" data-pv-tool="eis-analysis" aria-selected="false" aria-controls="eis-analysis" tabindex="-1"><span>07 / 阻抗</span>EIS 分析</button>
-        <button id="pv-tab-sclc" type="button" role="tab" data-pv-tool="sclc-analysis" aria-selected="false" aria-controls="sclc-analysis" tabindex="-1"><span>08 / 输运</span>SCLC 分析</button>
+        <button id="pv-tab-bandgap" type="button" role="tab" data-pv-tool="bandgap-jsc" aria-selected="false" aria-controls="bandgap-jsc" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">01</span>Bandgap → Jsc &amp; Voc</button>
+        <button id="pv-tab-eqe" type="button" role="tab" data-pv-tool="eqe-integration" aria-selected="false" aria-controls="eqe-integration" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">02</span>EQE 积分</button>
+        <button id="pv-tab-resistance" type="button" role="tab" data-pv-tool="solar-cell-tools" aria-selected="true" aria-controls="resistance-panel"><span class="pv-tab-number" aria-hidden="true">03</span>电阻与填充因子</button>
+        <button id="pv-tab-pl" type="button" role="tab" data-pv-tool="pl-voltage" aria-selected="false" aria-controls="pl-voltage" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">04</span>PL → 内部等效电压</button>
+        <button id="pv-tab-trpl" type="button" role="tab" data-pv-tool="trpl" aria-selected="false" aria-controls="trpl" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">05</span>TRPL → 衰减与电压</button>
+        <button id="pv-tab-jv" type="button" role="tab" data-pv-tool="jv-analysis" aria-selected="false" aria-controls="jv-analysis" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">06</span>J–V 参数提取</button>
+        <button id="pv-tab-eis" type="button" role="tab" data-pv-tool="eis-analysis" aria-selected="false" aria-controls="eis-analysis" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">07</span>EIS 分析</button>
+        <button id="pv-tab-sclc" type="button" role="tab" data-pv-tool="sclc-analysis" aria-selected="false" aria-controls="sclc-analysis" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">08</span>SCLC 分析</button>
       </div>
       <div id="resistance-panel" role="tabpanel" aria-labelledby="pv-tab-resistance" tabindex="0" data-pv-panel>
         <div id="resistance-calculator"></div>
@@ -159,14 +160,15 @@
       <div id="sclc-analysis" role="tabpanel" aria-labelledby="pv-tab-sclc" tabindex="0" data-pv-panel hidden>
         <div id="sclc-calculator"></div>
       </div>
+      <a class="phase-tool-entry" href="./phase-analysis.html?lang=zh"><strong>物相与光谱分析</strong><small>XRD · FTIR · 拉曼 · DSC/TGA · XPS · SAED</small><span aria-hidden="true">→</span></a>
       <noscript><p>请启用 JavaScript 以使用计算器。 <a class="inline-link" href="https://www.nlr.gov/grid/solar-resource/spectra-am1.5">AM1.5 参考光谱。</a></p></noscript>
     </section>
 
     <section id="publications" class="section publications-section wrap" aria-labelledby="publications-title">
-      <div class="section-heading"><div><p class="section-kicker">代表性论文</p><h2 id="publications-title">我的代表性研究论文<br>聚焦钙钛矿光伏。</h2></div></div>
+      <div class="section-heading"><div><h2 id="publications-title">科研论文</h2></div></div>
       <p class="publication-intro">浏览精选研究论文、综述与观点文章，或查看完整列表。</p>
       <details class="publication-tools">
-        <summary>浏览全部论文</summary>
+        <summary><span class="publication-open-label">浏览全部论文</span><span class="publication-close-label">关闭论文档案</span></summary>
       <div class="publication-controls" id="publication-controls" hidden>
         <div class="publication-tabs" role="group" aria-label="论文筛选"><button type="button" data-scope="selected" aria-pressed="true">精选<span id="selected-count">8</span></button><button type="button" data-scope="all" aria-pressed="false">全部论文<span id="all-count">48</span></button></div>
         <div class="search-controls"><div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><label class="sr-only" for="publication-search">搜索论文</label><input id="publication-search" type="search" placeholder="搜索题名、作者或期刊…" autocomplete="off"><button type="button" id="clear-search" aria-label="清除搜索" hidden>×</button></div><label class="sr-only" for="year-filter">按年份筛选</label><select id="year-filter"><option value="all">所有年份</option></select></div>
@@ -179,7 +181,7 @@
         <article class="publication"><div class="pub-year">2025</div><div class="pub-main"><h3><a href="https://doi.org/10.1126/science.adz0091" target="_blank" rel="noopener noreferrer">Improved solvent systems for commercially viable perovskite photovoltaic modules</a></h3><p class="pub-journal">Science</p><p class="pub-authors">Yinke Wang, Ye Liu, Xin Luo, et al.</p><p class="pub-citation">Science 390(6777), 1021-1028 (2025).</p><div class="pub-links"><a href="https://doi.org/10.1126/science.adz0091" target="_blank" rel="noopener noreferrer">DOI ↗</a></div></div></article>
         <article class="publication"><div class="pub-year">2025</div><div class="pub-main"><h3><a href="https://doi.org/10.1038/s41578-025-00781-7" target="_blank" rel="noopener noreferrer">Resilience pathways for halide perovskite photovoltaics under temperature cycling</a></h3><p class="pub-journal">Nature Reviews Materials</p><p class="pub-authors">Luyan Wu, Shuaifeng Hu, Feng Yang, et al.</p><p class="pub-citation">Nature Reviews Materials 10(7), 536-549 (2025).</p><div class="pub-links"><a href="https://doi.org/10.1038/s41578-025-00781-7" target="_blank" rel="noopener noreferrer">DOI ↗</a></div></div></article>
       </div>
-      <div class="publication-bottom"><button id="load-more" class="button secondary" type="button" hidden>查看更多论文<span aria-hidden="true">↓</span></button><p class="source-note">书目核查于 <time datetime="2026-11-27">2026年11月27日</time>。已合并 Google Scholar 的重复记录；更正与原论文相互链接。 <a href="https://scholar.google.com/citations?user=ynl-iTQAAAAJ&amp;hl=en" target="_blank" rel="noopener noreferrer">查看 Google Scholar ↗</a></p></div>
+      <div class="publication-bottom"><button id="load-more" class="button secondary" type="button" hidden><span id="load-more-label">展开更多精选</span><span aria-hidden="true">↓</span></button><p class="source-note">书目核查于 <time datetime="2026-11-27">2026年11月27日</time>。已合并 Google Scholar 的重复记录；更正与原论文相互链接。 <a href="https://scholar.google.com/citations?user=ynl-iTQAAAAJ&amp;hl=en" target="_blank" rel="noopener noreferrer">查看 Google Scholar ↗</a></p></div>
       <noscript><p class="body-copy">启用 JavaScript 可搜索论文列表，也可以下载上方完整的 BibTeX 书目。</p></noscript>
     </section>
 

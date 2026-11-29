@@ -266,7 +266,6 @@
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
     el("theme").setAttribute("aria-pressed", String(theme === "dark"));
-    el("theme").textContent = theme === "dark" ? "☀" : "◐";
   }
 
   function settingsInputs() {

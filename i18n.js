@@ -88,6 +88,7 @@
     ["Selected publications", "Ausgewählte Publikationen", "精选论文"],
     ["Newest first", "Neueste zuerst", "按时间倒序"],
     ["Correction ↗", "Korrektur ↗", "更正 ↗"],
+    ["Show more selected papers", "Weitere ausgewählte Beiträge anzeigen", "展开更多精选"],
     ["View more publications", "Weitere Publikationen anzeigen", "查看更多论文"],
     ["Bibliography checked", "Bibliografie geprüft am", "书目核查于"],
     ["27 November 2026", "27. November 2026", "2026年11月27日"],

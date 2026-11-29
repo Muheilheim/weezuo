@@ -7,7 +7,7 @@
 .pv-tabs button[aria-selected="true"] span{color:inherit}
 .pv-tabs button:not([aria-selected="true"]):hover{background:color-mix(in srgb,var(--soft) 75%,var(--surface))}
 .pv-tabs button:focus-visible,[data-pv-panel]:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
-[data-pv-panel]{scroll-margin-top:120px;min-width:0}
+[data-pv-panel]{min-width:0}
 [data-pv-panel][hidden]{display:none}
 .rl-comparison{margin-top:18px;font-size:12px;color:var(--muted)}
 .rl-comparison summary{cursor:pointer}
@@ -19,7 +19,6 @@
 .sp-shell .rl-chart{margin-top:12px}
 .sp-shell .rl-metrics dd{font-size:27px}
 
-#bg-voc,#bg-combined-plot,#bg-eqe-spectrum{scroll-margin-top:120px}
 .sp-shell .sp-bandgap-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sp-bandgap-metrics>div:has(#bg-voc-selected){background:var(--soft);border-color:var(--sp-voc-color)}
 .sp-voc,.sp-eqe-spectrum{margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);min-width:0}

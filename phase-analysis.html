@@ -7,40 +7,42 @@
   <meta name="color-scheme" content="light dark">
   <title>物相与光谱分析 · Weiwei Zuo</title>
   <link rel="icon" href="./assets/weiwei-zuo-icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=4963ac18c523">
-  <link rel="stylesheet" href="./phase-analysis.css?v=d8bca098f481">
+  <link rel="stylesheet" href="./styles.css?v=1eff3cc10d7e">
+  <link rel="stylesheet" href="./phase-analysis.css?v=1f2912019262">
   <script defer src="./phase-reference.js?v=7ed87ef5cb53"></script>
   <script defer src="./phase-model.js?v=6c1768ab442f"></script>
   <script defer src="./phase-samples.js?v=8b41fa1bdd55"></script>
-  <script defer src="./phase-strings.js?v=e06edf2464cc"></script>
+  <script defer src="./phase-strings.js?v=fe5ff5ca16c3"></script>
   <script defer src="./phase-sample-strings.js?v=ee7598c29728"></script>
   <script defer src="./phase-plot.js?v=22aefdc91e13"></script>
   <link rel="stylesheet" href="./phase-extra.css?v=004de84131f4">
   <script defer src="./phase-extra-model.js?v=1f1217844ba6"></script>
   <script defer src="./phase-extra-strings.js?v=1c67b2a0e468"></script>
   <script defer src="./phase-extra.js?v=f188fe030afd"></script>
-  <script defer src="./phase-analysis.js?v=43430e34197b"></script>
+  <script defer src="./phase-analysis.js?v=7d7a83e5b29f"></script>
+  <link rel="stylesheet" href="./workspace-header.css?v=c8a4577a8043">
 </head>
 <body class="phase-page">
   <a class="skip-link" href="#phase-main" data-t="skip">跳转到分析区</a>
-  <header class="phase-header">
-    <div class="phase-wrap phase-header-inner">
-      <a id="phase-brand" class="phase-brand" href="./zh.html">
-        <img src="./assets/weiwei-zuo-logo.png" width="1846" height="852" alt="">
+  <header class="workspace-header">
+    <div class="workspace-header-inner">
+      <a class="workspace-brand" id="phase-brand" href="./zh.html">
+        <img src="./assets/weiwei-zuo-logo.png" width="1846" height="852" alt="" decoding="async">
         <span>WEIWEI ZUO</span>
       </a>
-      <nav class="phase-header-links" data-aria="navigation" aria-label="科研工具导航">
+      <nav class="workspace-links" data-aria="navigation" aria-label="科研工具导航">
         <a id="phase-home" href="./zh.html" data-t="home">主页</a>
         <a id="phase-tools" href="./zh.html#solar-cell-tools" data-t="tools">光伏计算器</a>
         <a id="phase-drawing" href="./drawing.html?lang=zh" data-t="drawing">绘图</a>
+        <span aria-current="page" data-t="phaseNav">物相分析</span>
       </nav>
-      <div class="phase-top-controls">
-        <div class="phase-languages" role="group" data-aria="language" aria-label="语言">
+      <div class="workspace-preferences">
+        <div class="workspace-languages" role="group" data-aria="language" aria-label="语言">
           <a href="?lang=en" data-language="en" lang="en">EN</a>
           <a href="?lang=de" data-language="de" lang="de">DE</a>
           <a href="?lang=zh" data-language="zh" lang="zh-CN" aria-current="page">中文</a>
         </div>
-        <button id="phase-theme" class="phase-theme" type="button" aria-label="深色模式" aria-pressed="false">◐</button>
+        <button class="workspace-theme" id="phase-theme" type="button" aria-label="深色模式" aria-pressed="false"><svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20.8 13.2A8.5 8.5 0 0 1 10.8 3.1a8.6 8.6 0 1 0 10 10.1Z"/></svg><svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
       </div>
     </div>
   </header>
@@ -51,7 +53,7 @@
       <p data-t="intro">选择表征方法，导入数据或查看示例。数据在浏览器内处理。</p>
     </div>
 
-    <div class="phase-tabs" role="tablist" data-aria="technique" aria-label="分析方法">
+    <div class="phase-tabs workspace-selector" role="tablist" data-aria="technique" aria-label="分析方法">
       <button id="phase-tab-xrd" type="button" role="tab" aria-selected="true" aria-controls="phase-workspace" data-mode="xrd"><strong>XRD</strong><span data-t="xrdTab">晶相与衬底</span></button>
       <button id="phase-tab-ftir" type="button" role="tab" aria-selected="false" aria-controls="phase-workspace" tabindex="-1" data-mode="ftir"><strong>FTIR</strong><span data-t="ftirTab">官能团与振动</span></button>
       <button id="phase-tab-raman" type="button" role="tab" aria-selected="false" aria-controls="phase-workspace" tabindex="-1" data-mode="raman"><strong data-t="ramanName">拉曼</strong><span data-t="ramanTab">拉曼指纹</span></button>
@@ -91,7 +93,7 @@
             </select></label>
           </div>
           <div id="phase-drop" class="phase-drop">
-            <label class="phase-file">
+            <label class="phase-file workspace-primary">
               <span data-t="choose">选择数据文件</span>
               <input id="phase-file" type="file" accept=".csv,.txt,.xy,.dat,.tsv" data-aria="choose" aria-label="选择数据文件" aria-describedby="phase-formats">
             </label>
@@ -219,7 +221,7 @@
           <button id="phase-extra-demo" class="phase-link-button" type="button">载入示例</button>
         </div>
         <div id="phase-extra-drop" class="phase-drop">
-          <label class="phase-file">
+          <label class="phase-file workspace-primary">
             <span data-t="choose">选择数据文件</span>
             <input id="phase-extra-file" type="file" accept=".csv,.txt,.xy,.dat,.tsv" data-aria="choose" aria-label="选择数据文件" aria-describedby="phase-extra-formats">
           </label>

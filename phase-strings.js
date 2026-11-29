@@ -6,6 +6,7 @@ window.PhaseStrings = {
   home: ["主页", "Home", "Startseite"],
   tools: ["光伏计算器", "PV calculators", "PV-Rechner"],
   drawing: ["绘图", "Drawing", "Zeichnen"],
+  phaseNav: ["物相分析", "Phase analysis", "Phasenanalyse"],
   dark: ["深色模式", "Dark mode", "Dunkler Modus"],
   title: ["物相与光谱分析", "Phase & spectroscopy analysis", "Phasen- und Spektrenanalyse"],
   intro: ["选择表征方法，导入数据或查看示例。数据在浏览器内处理。",

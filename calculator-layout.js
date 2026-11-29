@@ -87,8 +87,44 @@ for(const [hostId,calcId,chooseId,sourceId,guardId,resetId,exportId] of configur
  const metrics=results.querySelector(':scope>.rl-metrics');if(metrics)results.prepend(metrics);
  output.replaceChildren(header,results,...(actions.children.length?[actions]:[]));
  if(hostId==='resistance-calculator'){
-  const extra=node('details','calc-result-details'),summary=node('summary','');summary.textContent=T('Target FF & device conversion','Ziel-FF und Geräteumrechnung','目标 FF 与器件换算');summary.setAttribute('data-literal','');extra.append(summary);
-  const sections=[...results.querySelectorAll(':scope>.rl-target,:scope>.rl-device')];if(sections.length){sections[0].before(extra);extra.append(...sections);}
+  const quick = node('div', 'rl-quick-resistances');
+  quick.append($('rl-series-controls'), $('rl-shunt-controls'));
+  const advanced = node('details', 'rl-reference-settings');
+  const sliderFields = ['rs', 'rsh'].map(key => {
+    const slider = quick.querySelector('#rl-' + key + '-slider');
+    const label = quick.querySelector('label[for="' + slider.id + '"]');
+    const field = node('div', 'rl-field');
+    label.classList.remove('sr-only');
+    field.append(label, slider, slider.nextElementSibling);
+    return field;
+  });
+  sliderFields[0].append(quick.querySelector('.rl-control-hint'));
+  const preset = body.querySelector('.rl-preset');
+  const otherInputs = [...body.children].filter(child => child !== preset);
+  const summary = node('summary', '');
+  summary.textContent = T('Reference cell & advanced parameters', 'Referenzzelle und erweiterte Parameter', '参考电池与高级参数');
+  summary.setAttribute('data-literal', '');
+  advanced.append(summary, ...sliderFields, ...otherInputs);
+  body.replaceChildren(preset, quick, advanced);
+
+  const chartLink = node('a', 'inline-link rl-chart-link');
+  chartLink.href = '#rl-chart-title';
+  chartLink.textContent = T('View chart', 'Zum Diagramm', '查看图表');
+  chartLink.setAttribute('data-literal', '');
+  $('rl-chart-title').tabIndex = -1;
+  header.classList.add('rl-result-heading');
+  header.append(chartLink);
+
+  const extra = node('details', 'calc-result-details');
+  const extraSummary = node('summary', '');
+  extraSummary.textContent = T('Target FF & device conversion','Ziel-FF und Geräteumrechnung','目标 FF 与器件换算');
+  extraSummary.setAttribute('data-literal', '');
+  extra.append(extraSummary);
+  const sections = [...results.querySelectorAll(':scope>.rl-target,:scope>.rl-device')];
+  if (sections.length) {
+    sections[0].before(extra);
+    extra.append(...sections);
+  }
  }
 }
 const uv=$('bga-uv')?.querySelector('.uv-workspace');

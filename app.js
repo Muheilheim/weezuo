@@ -46,7 +46,7 @@
   if (typeof ResizeObserver === "function") {
     const header = $(".header");
     new ResizeObserver(() => {
-      const padding = Math.max(110, header.offsetHeight + 12);
+      const padding = header.offsetHeight + 12;
       document.documentElement.style.setProperty("--homepage-scroll-padding", padding + "px");
     }).observe(header);
   }
@@ -143,7 +143,8 @@
   const yearFilter = $("#year-filter");
   const list = $("#publication-list");
   const pageSize = 3;
-  let scope = "selected";
+  const archive = $(".publication-tools");
+  let scope = archive.open ? "all" : "selected";
   let visibleCount = pageSize;
   const normalize = (value) => String(value).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
   const searchable = new Map(papers.map((paper) => [paper.id, normalize([paper.title, paper.authors.map(a => a.name).join(" "), paper.journal, paper.year, paper.doi].join(" "))]));
@@ -228,12 +229,15 @@
     row.append(node("div", "pub-year", String(paper.year)), main);
     return row;
   }
-  function resetFilters() {
-    scope = "all";
+  function setPublicationScope(nextScope) {
+    scope = nextScope;
     search.value = "";
     yearFilter.value = "all";
     visibleCount = pageSize;
     render();
+  }
+  function resetFilters() {
+    setPublicationScope("all");
     search.focus();
   }
   function render() {
@@ -252,6 +256,7 @@
     document.querySelectorAll("[data-scope]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.scope === scope)));
     $("#clear-search").hidden = !search.value;
     $("#load-more").hidden = visible.length >= filtered.length;
+    $("#load-more-label").textContent = scope === "selected" ? "Show more selected papers" : "View more publications";
     const qualifier = words.length || yearFilter.value !== "all" ? " matching" : scope === "selected" ? " selected" : "";
     $("#results-status").textContent = "Showing " + visible.length + " of " + filtered.length + qualifier + " publication" + (filtered.length === 1 ? "" : "s");
   }
@@ -262,12 +267,11 @@
     option.value = String(year);
     yearFilter.append(option);
   });
+  archive.addEventListener("toggle", () => {
+    setPublicationScope(archive.open ? "all" : "selected");
+  });
   document.querySelectorAll("[data-scope]").forEach(button => button.addEventListener("click", () => {
-    scope = button.dataset.scope;
-    search.value = "";
-    yearFilter.value = "all";
-    visibleCount = pageSize;
-    render();
+    setPublicationScope(button.dataset.scope);
   }));
   search.addEventListener("input", () => { scope = "all"; visibleCount = pageSize; render(); });
   yearFilter.addEventListener("change", () => { scope = "all"; visibleCount = pageSize; render(); });

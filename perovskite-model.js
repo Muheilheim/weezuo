@@ -1,8 +1,7 @@
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === "object" && module.exports) module.exports = api;
-  else root.PerovskiteDrawing = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./drawing-studio-light.js"));
+  else root.PerovskiteDrawing = factory(root.DrawingStudioLight);
+})(typeof globalThis !== "undefined" ? globalThis : this, function (studioLight) {
   "use strict";
   const sites = { a: ["Cs", "Rb", "K", "MA", "FA", "Sr", "Ba", "Ca"], b: ["Pb", "Sn", "Ge", "Ti", "Zr"], x: ["Br", "I", "Cl", "O"] };
   const mixtureSites = { a: ["Cs", "Rb", "K", "MA", "FA"], b: ["Pb", "Sn", "Ge"], x: ["I", "Br", "Cl"] };
@@ -10,7 +9,7 @@
   // Deliberately illustrative size cues, not tabulated ionic or molecular radii.
   const speciesSizes = { Cs: 0.9, Rb: 0.83, K: 0.76, MA: 1.04, FA: 1.22, Pb: 1, Sn: 0.88, Ge: 0.78, I: 1.16, Br: 1, Cl: 0.82 };
   const styles = {
-    reference: { aColor: "#3f8c82", bColor: "#65303a", xColor: "#b65a60", faceColor: "#80a9b2", edgeColor: "#637d85", background: "#f6f5ef", faceOpacity: 0.30 },
+    reference: { aColor: "#3f8c82", bColor: "#65303a", xColor: "#b65a60", faceColor: "#80a9b2", edgeColor: "#637d85", background: "#fbfaf6", faceOpacity: 0.30 },
     paper: { aColor: "#219ebc", bColor: "#023047", xColor: "#e5a52b", faceColor: "#90c9e6", edgeColor: "#4c8398", background: "#ffffff", faceOpacity: 0.24 },
     cover: { aColor: "#58aaa1", bColor: "#883c52", xColor: "#e3817e", faceColor: "#7198a4", edgeColor: "#a0bcc5", background: "#163842", faceOpacity: 0.34 }
   };
@@ -143,7 +142,8 @@
   }
   function renderSVG(input = {}, options = {}) {
     const p = normalize(input), geometry = buildGeometry(p.cells), composition = compositionOf(p), occupancy = siteOccupancies(p);
-    const width = 1000, height = 760, center = p.cells / 2;
+    const center = p.cells / 2;
+    const ceramic = options.studio3D && p.shaded && studioLight;
     const transformed = geometry.atoms.map(a => rotate(a.position.map(v => v - center), p));
     const radii = { a: 0.17, b: 0.13, x: 0.12 };
     const maxRadius = Math.max(...Object.keys(sites).flatMap(site => Object.keys(composition[site]).map(species => p[site + "Scale"] * radii[site] * appearance(p,site,species).size)));
@@ -161,12 +161,18 @@
         const [a, b, c] = face.map(i => transformed[i]);
         const normal = cross(subtract(b, a), subtract(c, a));
         const light = dot(normal, [-0.3, 0.6, 0.74]) / Math.hypot(...normal);
-        const fill = p.shaded ? tint(p.faceColor, Math.max(-0.18, light * 0.16)) : p.faceColor;
+        const tone = ceramic ? .05 + light * .36 : Math.max(-.18, light * .16);
+        const fill = p.shaded ? tint(p.faceColor, tone) : p.faceColor;
         scene.push({ depth: projected.reduce((s, v) => s + v[2], 0) / 3, markup: `<polygon points="${projected.map(v => `${f(v[0])},${f(v[1])}`).join(" ")}" fill="${fill}" fill-opacity="${p.faceOpacity}"/>` });
       });
-      if (p.edgeWidth) octa.edges.forEach(([a, b]) => line(points[a], points[b], p.edgeColor, p.edgeWidth, 0.7));
+      if (p.edgeWidth) octa.edges.forEach(([a, b]) => line(points[a], points[b], p.edgeColor, p.edgeWidth, ceramic ? .83 : .7));
     });
-    if (p.showBonds) geometry.bonds.forEach(([a, b]) => line(points[a], points[b], tint(p.bColor, 0.3), 4, 0.75));
+    if (p.showBonds) geometry.bonds.forEach(([a, b]) => {
+      line(points[a], points[b], tint(p.bColor, ceramic ? .11 : .3), ceramic ? 5.4 : 4, ceramic ? .89 : .75);
+      if (ceramic) {
+        line(points[a], points[b], tint(p.bColor, .63), 1.55, .63, 'data-bond-highlight="true"');
+      }
+    });
     geometry.atoms.forEach((atom, i) => {
       if (atom.site === "a" && !p.showA) return;
       const [x,y,depth] = points[i], site = atom.site, entries = Object.entries(composition[site]);
@@ -174,8 +180,10 @@
       const occupants = discrete ? [[selected,1]] : entries;
       const size = occupants.reduce((sum,[species,fraction]) => sum + appearance(p,site,species).size * fraction,0);
       const r = radii[site] * p[site + "Scale"] * size * scale;
-      const color = appearance(p,site,occupants[0][0]).color, fill = species => p.shaded ? `url(#sphere-${site}-${species})` : appearance(p,site,species).color;
-      let markup = `<g data-atom="${site}:${atom.id}" data-occupancy="${discrete ? "discrete" : "average"}"><circle data-site="${site}" data-species="${occupants.map(v=>v[0]).join(" ")}" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill(occupants[0][0])}" stroke="${tint(color,-0.25)}" stroke-width="0.5"/>`;
+      const color = appearance(p,site,occupants[0][0]).color, fill = species => p.shaded && !ceramic ? `url(#sphere-${site}-${species})` : appearance(p,site,species).color;
+      const details = occupants.map(([species, fraction]) => occupants.length > 1 ? species + " " + fractionText(fraction * 100) + "%" : species).join(" / ");
+      const tooltip = options.preview ? `<title>${escapeXML(site.toUpperCase() + " · " + details)}</title>` : "";
+      let markup = `<g data-atom="${site}:${atom.id}" data-occupancy="${discrete ? "discrete" : "average"}">${tooltip}<circle data-site="${site}" data-species="${occupants.map(v=>v[0]).join(" ")}" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill(occupants[0][0])}" stroke="${tint(color,-0.25)}" stroke-width="0.5"/>`;
       if (occupants.length > 1) {
         let angle = -Math.PI / 2;
         for (const [species,fraction] of occupants) {
@@ -184,35 +192,38 @@
           angle = next;
         }
       }
+      if (ceramic) {
+        markup += `<circle data-ceramic-light="true" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="url(#crystal-ceramic)" pointer-events="none"/>`;
+      }
       if (p.showLabels) markup += `<text x="${f(x)}" y="${f(y+5)}" text-anchor="middle" font-size="${f(Math.max(10,Math.min(24,r*0.9)))}" fill="#ffffff" stroke="#142c35" stroke-width="0.6" paint-order="stroke">${escapeXML(occupants.length > 1 ? site.toUpperCase() : occupants[0][0])}</text>`;
       scene.push({depth,markup:markup+"</g>"});
     });
     // shortcut: transparent faces use painter depth ordering; use a depth buffer for dense intersecting geometry.
     scene.sort((a, b) => a.depth - b.depth);
     const title = `${formula(p)} · ${p.cells} × ${p.cells} × ${p.cells}`;
-    const definitions = Object.keys(sites).flatMap(site => Object.keys(composition[site]).map(species => {
+    const spheres = ceramic ? studioLight.spherePattern("crystal-ceramic") : Object.keys(sites).flatMap(site => Object.keys(composition[site]).map(species => {
       const color = appearance(p,site,species).color;
-      return `<radialGradient id="sphere-${site}-${species}" cx="30%" cy="24%" r="78%"><stop offset="0" stop-color="${tint(color,0.74)}"/><stop offset="0.32" stop-color="${tint(color,0.12)}"/><stop offset="0.72" stop-color="${tint(color,-0.15)}"/><stop offset="1" stop-color="${tint(color,-0.56)}"/></radialGradient>`;
+      return `<radialGradient id="sphere-${site}-${species}" cx="34%" cy="27%" r="78%"><stop offset="0" stop-color="${tint(color, 0.66)}"/><stop offset=".32" stop-color="${tint(color, 0.21)}"/><stop offset=".73" stop-color="${tint(color, -0.08)}"/><stop offset="1" stop-color="${tint(color, -0.47)}"/></radialGradient>`;
     })).join("");
     const background = options.transparent ? "" : `<rect width="1000" height="760" fill="${p.background}"/>`;
-    const shadow = p.shadow ? Array.from({ length: 18 }, (_, i) => {
-      const radius = 1 - i / 22;
-      return `<ellipse cx="500" cy="655" rx="${f(290 * radius)}" ry="${f(34 * radius)}" fill="#172f35" opacity="0.012"/>`;
-    }).join("") : "";
+    const shadowPaint = p.shadow ? '<radialGradient id="crystal-contact-shadow"><stop stop-color="#24343a" stop-opacity=".22"/><stop offset=".45" stop-color="#24343a" stop-opacity=".10"/><stop offset="1" stop-color="#24343a" stop-opacity="0"/></radialGradient>' : "";
+    const shadow = p.shadow ? `<ellipse cx="500" cy="651" rx="${ceramic ? 258 : 287}" ry="${ceramic ? 26 : 29}" fill="url(#crystal-contact-shadow)"/>` : "";
+    const darkCanvas = !options.transparent && dot(p.background.slice(1).match(/../g).map(c => parseInt(c, 16)), [0.299, 0.587, 0.114]) < 128;
+    const labelOutline = options.transparent ? ' stroke="#fff" stroke-width="2.5" paint-order="stroke"' : "";
     let axes = "";
     if (p.showAxes) {
-      const darkCanvas = dot(p.background.slice(1).match(/../g).map(c => parseInt(c, 16)), [0.299, 0.587, 0.114]) < 128;
-      const axisColors = darkCanvas ? ["#e7a09c", "#8bd4c7", "#aacbe8"] : ["#b75555", "#308277", "#507ba0"];
+      const axisColors = darkCanvas ? ["#e7a09c", "#8bd4c7", "#aacbe8"] : ["#a94d4b", "#26766d", "#436d91"];
       [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach((vector, i) => {
         const [x, y] = rotate(vector, p), end = [90 + x * 66, 656 - y * 66];
-        axes += `<line x1="90" y1="656" x2="${f(end[0])}" y2="${f(end[1])}" stroke="${axisColors[i]}" stroke-width="3"/><text x="${f(90 + x * 90)}" y="${f(666 - y * 90)}" font-size="30" text-anchor="middle" fill="${axisColors[i]}">${["a", "b", "c"][i]}</text>`;
+        axes += `<line x1="90" y1="656" x2="${f(end[0])}" y2="${f(end[1])}" stroke="${axisColors[i]}" stroke-width="3"/><text x="${f(90 + x * 90)}" y="${f(666 - y * 90)}" font-size="26" font-weight="600" text-anchor="middle" fill="${axisColors[i]}"${labelOutline}>${["a", "b", "c"][i]}</text>`;
       });
     }
-    const ink = dot(p.background.slice(1).match(/../g).map(c=>parseInt(c,16)),[0.299,0.587,0.114]) < 128 && !options.transparent ? "#f5f3ed" : "#203b46";
-    const labels = Object.keys(sites).map((site,i) => `<text x="30" y="${700+i*22}" font-size="14" fill="${ink}">${site.toUpperCase()}: ${Object.entries(composition[site]).map(([species,ratio])=>escapeXML(species+" "+fractionText(ratio*100)+"%")).join(" · ")}</text>`).join("");
+    const ink = darkCanvas ? "#f5f3ed" : "#203b46";
+    const labels = !options.preview && p.composition ? Object.keys(sites).map((site,i) => `<text x="30" y="${700+i*22}" font-size="14" fill="${ink}"${labelOutline}>${site.toUpperCase()}: ${Object.entries(composition[site]).map(([species,ratio])=>escapeXML(species+" "+fractionText(ratio*100)+"%")).join(" · ")}</text>`).join("") : "";
     const compositionDescription = Object.entries(composition).map(([site,values])=>site.toUpperCase()+": "+Object.entries(values).map(([species,ratio])=>species+"="+fractionText(ratio)).join(", ")).join("; ");
-    const realizedDescription = p.composition && p.occupancyMode === "discrete" ? " Periodic-cell realized fractions: " + Object.entries(occupancy.stats).map(([site,stats])=>site.toUpperCase()+": "+Object.entries(stats.realized).map(([species,ratio])=>species+"="+fractionText(ratio)).join(", ")).join("; ")+". Finite supercell approximation, not measured chemical order." : " Mixed-color sectors denote average site occupancies, not multiple atoms at one position or measured ordering.";
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="760" viewBox="0 0 1000 760" role="img" aria-labelledby="drawing-title drawing-description"><title id="drawing-title">${escapeXML(title)}</title><desc id="drawing-description">Ideal cubic ABX3 schematic. ${escapeXML(compositionDescription)}. Boundary-weighted ratio 1:1:3. Relative visual sizes, not measured radii. Orthographic view.${escapeXML(realizedDescription)}</desc><defs>${definitions}</defs>${background}<g font-family="Arial, sans-serif"><text x="30" y="30" font-size="18" fill="${ink}">${escapeXML(formula(p))}${p.composition ? " · " + (p.occupancyMode === "average" ? "Average occupancy" : "Discrete schematic") : ""}</text>${shadow}${scene.map(item=>item.markup).join("")}${axes}${p.composition ? labels : ""}</g></svg>`;
+    const realizedDescription = !p.composition ? "" : p.occupancyMode === "discrete" ? " Periodic-cell realized fractions: " + Object.entries(occupancy.stats).map(([site,stats])=>site.toUpperCase()+": "+Object.entries(stats.realized).map(([species,ratio])=>species+"="+fractionText(ratio)).join(", ")).join("; ")+". Finite supercell approximation, not measured chemical order." : " Mixed-color sectors denote average site occupancies, not multiple atoms at one position or measured ordering.";
+    const annotation = options.preview ? "" : `<text x="30" y="30" font-size="18" fill="${ink}"${labelOutline}>${escapeXML(formula(p))}${p.composition ? " · " + (p.occupancyMode === "average" ? "Average occupancy" : "Discrete schematic") : ""}</text>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="760" viewBox="0 0 1000 760" role="img" aria-labelledby="drawing-title drawing-description"${options.studio3D ? ' data-render-style="studio3d"' : ""}><title id="drawing-title">${escapeXML(title)}</title><desc id="drawing-description">Ideal cubic ABX3 schematic. ${escapeXML(compositionDescription)}. Boundary-weighted ratio 1:1:3. Relative visual sizes, not measured radii. Orthographic view.${escapeXML(realizedDescription)}</desc><defs>${spheres}${shadowPaint}</defs>${background}<g font-family="Arial, sans-serif">${annotation}${shadow}${scene.map(item=>item.markup).join("")}${axes}${labels}</g></svg>`;
   }
-  return { sites, mixtureSites, speciesColors, styles, defaults, ranges, normalize, normalizeComposition, compositionOf, appearance, siteOccupancies, fractionText, buildGeometry, rotate, formula, renderSVG };
+  return { sites, mixtureSites, speciesColors, styles, defaults, ranges, normalize, normalizeComposition, compositionOf, appearance, siteOccupancies, fractionText, buildGeometry, rotate, formula, renderSVG, studioLight };
 });

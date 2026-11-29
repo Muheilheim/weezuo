@@ -5,8 +5,9 @@
   if (!model || !byId("drawing-canvas")) return;
   const copy = {
     zh: {
-      skip: "跳转到绘图区", studio: "科研绘图区", navigation: "导航", language: "语言", home: "返回主页", theme: "切换明暗主题", heading: "科研插图，从这里开始",
-      intro: "绘制钙钛矿晶体或器件层状结构，自定义配色与视角。所有绘制与导出均在本机完成。", settings: "绘图设置", structure: "组成与超胞", compound: "组成预设", custom: "自定义", cells: "超胞尺寸",
+      skip: "跳转到绘图区", studio: "科研绘图区", navigation: "科研工具导航", language: "语言", home: "返回主页", homeNav: "主页", calculators: "光伏计算器", drawingNav: "绘图", phaseNav: "物相分析", theme: "切换明暗主题", heading: "科研绘图区",
+      studio3d: "3D 风格", studio3dNote: "切换当前图的材质和光照，预览与导出同步。",
+      intro: "绘制钙钛矿晶体和器件叠层，在浏览器内调整结构、配色和视角。", settings: "绘图设置", structure: "组成与超胞", compound: "组成预设", custom: "自定义", cells: "超胞尺寸",
       ideal: "理想立方 ABX₃（Pm3̅m）示意。BX₆ 正八面体共顶点连接。更换元素不判定物相或稳定性；MA/FA 以球体简化表示。",
       appearance: "配色与光影", style: "风格预设", reference: "旧图柔光 · 青绿与暗红", paper: "清爽投稿 · 蓝与金", cover: "深色封面 · 烟蓝与珊瑚", siteColor: "位点 / 颜色", size: "相对球半径",
       aColor: "A 位颜色", bColor: "B 位颜色", xColor: "X 位颜色", aScale: "A 位相对半径", bScale: "B 位相对半径", xScale: "X 位相对半径",
@@ -21,8 +22,9 @@
       rulesTitle: "结构依据与绘图范围", rulesBody: "每个 BX₆ 单元含 6 个 X 顶点、8 个等边三角面和 12 条等长边；相邻单元共用 X 顶点，A 位处于十二配位空隙。这里绘制理想立方模型，不模拟真实材料的八面体倾斜、键长畸变或分子取向。", sources: "结构参考"
     },
     en: {
-      skip: "Skip to drawing", studio: "Structure studio", navigation: "Navigation", language: "Language", home: "Back to home", theme: "Toggle light or dark theme", heading: "Research figures, from crystal to device",
-      intro: "Draw perovskite crystals or layered devices with your own colors and view. Drawing and export run locally in your browser.", settings: "Drawing settings", structure: "Composition & supercell", compound: "Composition", custom: "Custom", cells: "Supercell",
+      skip: "Skip to drawing", studio: "Structure studio", navigation: "Research tools", language: "Language", home: "Back to home", homeNav: "Home", calculators: "PV calculators", drawingNav: "Drawing", phaseNav: "Phase analysis", theme: "Toggle light or dark theme", heading: "Research drawing studio",
+      studio3d: "3D style", studio3dNote: "Toggle the lighting and materials in the preview and exported figure.",
+      intro: "Draw perovskite crystals and layered devices. Adjust the structure, palette and view in your browser.", settings: "Drawing settings", structure: "Composition & supercell", compound: "Composition", custom: "Custom", cells: "Supercell",
       ideal: "Ideal cubic ABX₃ (Pm3̅m) schematic with corner-sharing regular BX₆ octahedra. Element choices do not predict phase or stability. MA/FA are simplified spheres.",
       appearance: "Color & lighting", style: "Style preset", reference: "Reference · teal & burgundy", paper: "Paper · blue & gold", cover: "Cover · smoke blue & coral", siteColor: "Site / color", size: "Relative ball radius",
       aColor: "A-site color", bColor: "B-site color", xColor: "X-site color", aScale: "A-site relative radius", bScale: "B-site relative radius", xScale: "X-site relative radius",
@@ -37,8 +39,9 @@
       rulesTitle: "Structure & drawing scope", rulesBody: "Each BX₆ unit has 6 X vertices, 8 equilateral triangular faces and 12 equal edges. Neighboring units share X vertices; A sites occupy twelve-coordinate cavities. This ideal cubic model does not simulate octahedral tilts, bond-length distortions or molecular orientations.", sources: "Structure references"
     },
     de: {
-      skip: "Zur Zeichenfläche", studio: "Strukturstudio", navigation: "Navigation", language: "Sprache", home: "Zur Startseite", theme: "Helles oder dunkles Design", heading: "Kristalle und Schichtstapel gestalten",
-      intro: "Perowskitkristalle und Schichtstapel mit eigenen Farben und Ansichten gestalten. Zeichnen und Export erfolgen lokal im Browser.", settings: "Zeicheneinstellungen", structure: "Zusammensetzung & Superzelle", compound: "Zusammensetzung", custom: "Benutzerdefiniert", cells: "Superzelle",
+      skip: "Zur Zeichenfläche", studio: "Strukturstudio", navigation: "Forschungswerkzeuge", language: "Sprache", home: "Zur Startseite", homeNav: "Startseite", calculators: "PV-Rechner", drawingNav: "Zeichnen", phaseNav: "Phasenanalyse", theme: "Helles oder dunkles Design", heading: "Strukturstudio",
+      studio3d: "3D-Stil", studio3dNote: "Beleuchtung und Materialien für Vorschau und Export umschalten.",
+      intro: "Perowskitkristalle und Schichtstapel zeichnen. Struktur, Farben und Ansicht im Browser anpassen.", settings: "Zeicheneinstellungen", structure: "Zusammensetzung & Superzelle", compound: "Zusammensetzung", custom: "Benutzerdefiniert", cells: "Superzelle",
       ideal: "Ideales kubisches ABX₃ (Pm3̅m) mit eckenverknüpften regulären BX₆-Oktaedern. Die Elementwahl sagt weder Phase noch Stabilität voraus. MA/FA werden als Kugeln dargestellt.",
       appearance: "Farben & Licht", style: "Stilvorlage", reference: "Referenz · Petrol & Bordeaux", paper: "Publikation · Blau & Gold", cover: "Cover · Rauchblau & Koralle", siteColor: "Position / Farbe", size: "Relativer Kugelradius",
       aColor: "Farbe der A-Position", bColor: "Farbe der B-Position", xColor: "Farbe der X-Position", aScale: "Relativer Radius A", bScale: "Relativer Radius B", xScale: "Relativer Radius X",
@@ -65,9 +68,11 @@
   }
   let mixtureMode = false, mixturePending = false, mixtureInitialized = false;
   const canvasHost = byId("drawing-canvas"), viewport = byId("drawing-viewport");
+  const studioStyleButton = byId("drawing-3d-style");
+  const useStudioStyle = () => studioStyleButton.getAttribute("aria-pressed") === "true";
   const text = key => copy[lang][key];
   function status(key, error = false) {
-    byId("drawing-status").textContent = text(key);
+    byId("drawing-status").textContent = ["ready", "pendingComposition"].includes(key) ? "" : text(key);
     byId("drawing-status").dataset.error = String(error);
   }
   function syncControls() {
@@ -85,20 +90,27 @@
   }
   function render() {
     frame = 0;
-    canvasHost.innerHTML = model.renderSVG(params);
+    canvasHost.innerHTML = model.renderSVG(params, { preview: true, studio3D: useStudioStyle() });
     viewport.style.backgroundColor = params.background;
     byId("drawing-formula").textContent = model.formula(params);
     byId("drawing-cell-badge").textContent = Array(3).fill(params.cells).join(" × ");
     const counts = model.buildGeometry(params.cells).counts;
     const message = text("counts").replace("{a}", params.showA ? counts.a : 0).replace("{b}", counts.b).replace("{x}", counts.x);
     if (byId("drawing-counts").textContent !== message) byId("drawing-counts").textContent = message;
-    byId("drawing-legend").replaceChildren(...Object.entries(model.compositionOf(params)).flatMap(([site,values]) => Object.entries(values).map(([species,fraction]) => {
-      const span = document.createElement("span"), dot = document.createElement("i");
-      dot.style.backgroundColor = model.appearance(params,site,species).color;
-      dot.setAttribute("aria-hidden", "true");
-      span.append(dot, `${site.toUpperCase()} · ${species}${params.composition ? " " + model.fractionText(fraction*100) + "%" : ""}`);
-      return span;
-    })));
+    const legend = Object.entries(model.compositionOf(params))
+      .filter(([site]) => site !== "a" || params.showA)
+      .flatMap(([site, values]) => Object.entries(values).map(([species, fraction]) => {
+        const item = document.createElement("span");
+        const swatch = document.createElement("i");
+        const position = document.createElement("strong");
+        swatch.style.backgroundColor = model.appearance(params, site, species).color;
+        swatch.setAttribute("aria-hidden", "true");
+        position.textContent = site.toUpperCase() + " ·";
+        const percentage = params.composition ? " " + model.fractionText(fraction * 100) + "%" : "";
+        item.append(swatch, position, " " + species + percentage);
+        return item;
+      }));
+    byId("drawing-legend").replaceChildren(...legend);
     byId("composition-summary").textContent = !params.composition ? "" : params.occupancyMode === "discrete" ? text("discreteNote") + " " + Object.entries(model.siteOccupancies(params).stats).map(([site,v])=>site.toUpperCase()+" ["+v.total+"]: "+Object.entries(v.realized).map(([species,ratio])=>species+" "+model.fractionText(ratio*100)+"%").join(" / ")).join("; ") + " " + text("finiteNote") : text("averageNote");
     byId("composition-pending").hidden = !mixturePending;
     updateExportAvailability();
@@ -172,7 +184,8 @@
     });
     const home = lang === "en" ? "./index.html" : `./${lang}.html`;
     byId("home-link").href = byId("drawing-brand").href = home;
-    byId("tools-link").href = home + "#solar-cell-tools";
+    byId("drawing-calculators").href = byId("tools-link").href = home + "#solar-cell-tools";
+    byId("drawing-phase-link").href = "./phase-analysis.html?" + new URLSearchParams({lang});
     try { const url = new URL(location.href); url.searchParams.set("lang", lang); history.replaceState(null, "", url); } catch { /* File previews can restrict history. */ }
     if (mixtureInitialized) validateMixtureDraft();
     status(mixturePending ? "pendingComposition" : exportBusy ? "exporting" : "ready", mixturePending);
@@ -250,6 +263,19 @@
     else return;
     event.preventDefault();
   });
+  studioStyleButton.addEventListener("click", () => {
+    studioStyleButton.setAttribute("aria-pressed", String(!useStudioStyle()));
+    schedule();
+  });
+  const exportPanel = byId("drawing-export");
+  document.addEventListener("pointerdown", event => {
+    if (exportPanel.open && !exportPanel.contains(event.target)) exportPanel.open = false;
+  });
+  exportPanel.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !exportPanel.open) return;
+    exportPanel.open = false;
+    exportPanel.querySelector("summary").focus();
+  });
   function download(blob, filename) {
     const url = URL.createObjectURL(blob), anchor = document.createElement("a");
     anchor.href = url; anchor.download = filename;
@@ -260,8 +286,9 @@
     const transparent = byId("export-transparent").checked;
     if (window.LayeredDeviceUI?.isActive()) return window.LayeredDeviceUI.snapshot(transparent);
     if (mixturePending) throw new Error("Apply composition before exporting");
-    const name = `${model.formula(params,true)}-${params.cells}x${params.cells}x${params.cells}${params.composition?"-"+params.occupancyMode+(params.occupancyMode==="discrete"?"-s"+params.seed:""):""}${transparent ? "-transparent" : ""}`;
-    return { svg: model.renderSVG(params, { transparent }), name };
+    const studio3D = useStudioStyle();
+    const name = `${model.formula(params,true)}-${params.cells}x${params.cells}x${params.cells}${params.composition?"-"+params.occupancyMode+(params.occupancyMode==="discrete"?"-s"+params.seed:""):""}${studio3D ? "-3d" : ""}${transparent ? "-transparent" : ""}`;
+    return { svg: model.renderSVG(params, { transparent, studio3D }), name };
   }
   byId("export-svg").addEventListener("click", () => {
     try {

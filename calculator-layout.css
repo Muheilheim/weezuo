@@ -157,3 +157,76 @@
 .dark-jv-tool .el-chart text{fill:var(--ink)}
 /* Keep material inputs usable before an imported dark scan has any SCLC results. */
 @media(min-width:681px){#sclc-calculator:has(#sclc-dark-guard:not([hidden])) .rl-main{min-height:630px}}
+
+/* Keep tab selection, the first editable values and the live summary close together. */
+.pv-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  line-height: 1.3;
+}
+.pv-tabs button .pv-tab-number {
+  flex: none;
+  margin: 0;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.pv-tabs button:focus-visible { outline-offset: -4px; }
+.pv-tabs button[aria-selected="true"]:focus-visible { outline-color: var(--bg); }
+.rl-reference-settings { border-top: 1px solid var(--line); }
+.rl-reference-settings > summary {
+  padding: 10px 0;
+  min-height: 42px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rl-reference-settings > summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+.rl-reference-settings .rl-small:first-of-type { margin-bottom: 12px; }
+.rl-result-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rl-chart-link { font-size: 13px; font-weight: 600; }
+@media (max-width: 680px) {
+  .resistance-section { padding-block: 12px 48px; }
+  .resistance-section .section-heading { margin-bottom: 6px; }
+  #resistance-title { font-size: 27px; line-height: 1.25; }
+  .resistance-intro { margin-bottom: 10px; font-size: 13px; line-height: 1.5; }
+  .pv-tabs { margin-bottom: 12px; }
+  .pv-tabs button { min-height: 44px; padding: 6px 8px; font-size: 12px; gap: 5px; }
+  #resistance-calculator .rl-controls {
+    max-height: none;
+    padding: 12px 14px 8px;
+    border-right: 0;
+  }
+  #resistance-calculator .calc-controls-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  #resistance-calculator .calc-controls-scroll { overflow: visible; padding: 0; }
+  .rl-quick-resistances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #resistance-calculator :is(.rl-preset, .rl-quick-resistances .rl-field) { margin-bottom: 6px; }
+  .rl-quick-resistances .rl-check { font-size: 11px; }
+  .rl-reference-settings > summary { min-height: 40px; padding-block: 8px; }
+  .rl-result-heading { margin-bottom: 8px; }
+  #resistance-calculator .calc-controls-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    margin-top: 0;
+    padding-top: 0;
+    border: 0;
+  }
+  #resistance-calculator .calc-controls-footer .rl-error { flex-basis: 100%; }
+  #resistance-calculator .calc-controls-footer .calc-auto-note { flex: 1 1 120px; margin: 0; }
+  #resistance-calculator .rl-output { padding-top: 12px; border-top: 1px solid var(--line); }
+  #resistance-calculator .rl-metrics { gap: 9px; }
+  #resistance-calculator .rl-metrics dt { margin-bottom: 4px; }
+}

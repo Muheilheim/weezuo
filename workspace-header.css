@@ -1,0 +1,114 @@
+/* Navigation, selection and primary actions shared by the research workspaces. */
+.workspace-header {
+  background: var(--banner);
+  color: var(--banner-ink);
+  border-bottom: 1px solid var(--banner-line);
+}
+.workspace-header-inner {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 20px;
+  width: min(1320px, calc(100% - clamp(24px, 6vw, 64px)));
+  min-height: 66px;
+  margin-inline: auto;
+}
+.workspace-brand, .workspace-links, .workspace-preferences, .workspace-languages {
+  display: flex;
+  align-items: center;
+}
+.workspace-brand {
+  justify-self: start;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+.workspace-brand img { display: block; width: 68px; height: auto; }
+.workspace-links { gap: 4px; font-weight: 600; }
+.workspace-links > *, .workspace-languages > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+}
+.workspace-links a:hover, .workspace-links [aria-current="page"] {
+  background: color-mix(in srgb, var(--banner-ink) 14%, transparent);
+}
+.workspace-links [aria-current="page"] { box-shadow: inset 0 -2px var(--drawing-accent); }
+.workspace-preferences { gap: 4px; }
+.workspace-languages > a { padding-inline: 5px; font-size: 11px; }
+.workspace-languages [aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--drawing-accent);
+  text-underline-offset: 5px;
+}
+.workspace-header .workspace-theme {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+.workspace-header .workspace-theme:hover { background: color-mix(in srgb, var(--banner-ink) 14%, transparent); }
+.workspace-theme svg { width: 18px; height: 18px; }
+.workspace-header :focus-visible { outline: 2px solid var(--drawing-accent); outline-offset: 2px; }
+
+.workspace-selector button:is([aria-selected="true"], [aria-pressed="true"]) {
+  background: var(--banner);
+  color: var(--banner-ink);
+  border-color: var(--banner);
+  box-shadow: inset 0 -2px var(--drawing-accent);
+  font-weight: 650;
+}
+
+.workspace-primary, .drawing-page .workspace-primary {
+  --action-bg: var(--banner);
+  --action-ink: var(--banner-ink);
+  background: var(--action-bg);
+  color: var(--action-ink);
+  border-color: var(--action-bg);
+  font-weight: 650;
+}
+:root[data-theme="dark"] .workspace-primary {
+  --action-bg: var(--teal);
+  --action-ink: var(--bg);
+}
+.workspace-primary:hover, .drawing-page .workspace-primary:hover {
+  background: color-mix(in srgb, var(--action-bg) 87%, var(--action-ink));
+  border-color: var(--action-bg);
+}
+
+@media (max-width: 760px) {
+  .workspace-header-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    padding-block: 5px;
+  }
+  .workspace-brand { gap: 7px; font-size: 10px; letter-spacing: .06em; }
+  .workspace-brand img { width: 49px; }
+  .workspace-preferences { grid-column: 2; grid-row: 1; }
+  .workspace-links {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-column: 1 / -1;
+    grid-row: 2;
+    border-top: 1px solid color-mix(in srgb, var(--banner-ink) 26%, transparent);
+  }
+  .workspace-links > * { min-height: 36px; padding-inline: 2px; font-size: clamp(11px, 3vw, 12px); }
+}
+
+@media print {
+  .workspace-header { display: none; }
+}

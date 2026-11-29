@@ -299,7 +299,8 @@
     const nextArea = $("#rl-area").valueAsNumber;
     const badArea = !Number.isFinite(nextArea) || nextArea < SolarResistance.areaLimits[0] || nextArea > SolarResistance.areaLimits[1];
     $("#rl-area").setAttribute("aria-invalid", String(badArea));
-    if (badArea) errors.push("Active area: enter 0.000001–10000 cm².");
+    if (badArea) errors.push(T("Enter an active area of 0.000001–10000 cm².",
+      "Eine aktive Fläche von 0,000001–10000 cm² eingeben.", "请输入 0.000001–10000 cm² 的有效面积。"));
     $$("[data-param]").forEach(input => {
       const key = input.dataset.param;
       const ignored = key === "rsh" && $("#rl-infinite").checked;
@@ -308,11 +309,11 @@
       const bad = !inRange(value, bounds);
       input.setAttribute("aria-invalid", String(bad));
       if (bad) {
-        const label = key === "rs" ? "Series resistance" : key === "rsh" ? "Shunt resistance" : input.closest(".rl-field").querySelector("label").textContent;
+        const label = input.closest(".rl-field").querySelector("legend, label").textContent;
         const rangeText = bounds.join("–");
-        errors.push(key === "n"
-          ? T("Enter model n within " + rangeText + ".", "Modell-n im Bereich " + rangeText + " eingeben.", "模型 n 的输入范围为 " + rangeText + "。")
-          : label + ": enter " + rangeText + ".");
+        errors.push(T("Enter a value within " + rangeText + " for " + label + ".",
+          "Für " + label + " einen Wert von " + rangeText + " eingeben.",
+          label + "的输入范围为 " + rangeText + "。"));
       } else next[key] = value;
     });
     valid = errors.length === 0;
