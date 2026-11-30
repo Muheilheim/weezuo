@@ -17,9 +17,11 @@
 .phase-extra-format .phase-fields label, #phase-extra-settings .phase-fields label { min-width: min(44%, 106px); }
 .phase-extra-format .phase-fields label:only-child, #phase-extra-settings .phase-fields label:only-child { min-width: 100%; }
 .phase-extra-map { margin-bottom: 13px; }
+.phase-extra-map .phase-heading-row { flex-wrap: wrap; row-gap: 2px; margin-bottom: 4px; }
 .phase-extra-map h3, .phase-extra-secondary h3, .phase-extra-summary h3 { margin: 0; font-size: 14px; }
 .phase-extra-map canvas { display: block; width: 100%; height: 200px; border: 1px solid var(--phase-border); border-radius: 8px; cursor: crosshair; }
 .phase-frame { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.phase-frame output { color: var(--ink); font-weight: 650; }
 .phase-extra-map input[type="range"] { width: 100%; height: 30px; margin: 2px 0 0; accent-color: var(--phase-sample); }
 .phase-extra-legend { min-height: 23px; margin-top: 7px; }
 .phase-extra-secondary .phase-chart { height: 185px; }

@@ -4,7 +4,7 @@
   const phase = typeof module === "object" && module.exports ? require("./phase-model.js") : global.PhaseModel;
   const wave = 1.5406;
   const models = {
-    diffraction: {kind: "series", axis: "q", qInputUnit: "A^-1", axisSeries: "seconds", wavelength: wave,
+    diffraction: {kind: "series", axis: "q", qInputUnit: "A^-1", axisSeries: "temperature", wavelength: wave,
       substrate: "auto", tolerance: .015, traceAt: 1, traceWidth: .065},
     thermal: {kind: "dsc", low: "", high: "", units: "mW", temperatureUnit: "C", mass: 5, ramp: 10, sign: "endoPositive"},
     xps: {kind: "two", low: 133, high: 147, correction: 0, centerA: 138.5, centerB: 137, split: 4.86},
@@ -37,6 +37,18 @@
       return {index, points};
     }).sort((a, b) => a.index - b.index);
     return {frames, headers};
+  }
+
+  function diffractionSeriesAxisHint(data) {
+    for (const header of (data.headers ?? []).slice().reverse()) {
+      const label = phase.headerColumn([header], 0, 3).normalize("NFKC").toLowerCase()
+        .replace(/["()[\]_-]/g, " ").trim().replace(/\s+/g, " ");
+      const temperature = label.match(/^(?:temperature|temp|temperatur|温度|t)\s*(°\s*c|c|celsius|k|kelvin)?$/);
+      if (temperature && label !== "t") return ["k", "kelvin"].includes(temperature[1]) ? "kelvin" : "temperature";
+      if (/^(?:(?:time|zeit|时间)(?:\s*(?:s|sec|seconds?|sekunden?|秒))?|seconds?|秒)$/.test(label)) return "seconds";
+      if (/^(?:(?:scan|frame)(?: index| number)?|index|扫描编号|帧编号)$/.test(label)) return "indexer";
+    }
+    return null;
   }
 
   function diffractionInputHint(data, settings) {
@@ -369,7 +381,7 @@
     throw Error("noSamplePreset");
   }
 
-  const api = {models, parseDiffraction, diffractionFrames, diffractionInputHint, parseThermal, thermalData, thermalUnitHints,
+  const api = {models, parseDiffraction, diffractionFrames, diffractionInputHint, diffractionSeriesAxisHint, parseThermal, thermalData, thermalUnitHints,
     parseSpacings, diffractionSettings, track, heatmap, dsc, tga, fitXps, demo};
   if (typeof module === "object" && module.exports) module.exports = api;
   else global.PhaseExtraModel = api;

@@ -162,8 +162,9 @@
     const lo = Math.max(0, Math.min(q ? .6 : 8, lines[0][0] - (q ? .1 : 1)));
     const hi = Math.max(q ? 3.85 : 55, lines.at(-1)[0] + (q ? .05 : 1));
     const series = settings.kind === "series";
+    const startTemperature = {temperature: 25, kelvin: 298.15}[settings.axisSeries];
     const frames = Array.from({length:series ? 24 : 1}, (_, i) => ({
-      index:!series ? 0 : settings.axisSeries === "temperature" ? 25 + 4 * i :
+      index:!series ? 0 : startTemperature !== undefined ? startTemperature + 4 * i :
         settings.axisSeries === "seconds" ? 2 * i : i + 1,
       points:shape(lines, lo, hi, series ? 1051 : 3001, 3600, series ? .18 + .82 / (1 + Math.exp(-(i - 10) / 2.3)) : 1)
     }));

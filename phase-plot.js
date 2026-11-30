@@ -70,7 +70,7 @@
       const xFirst = points?.[0][0] ?? 0, xLast = points?.at(-1)[0] ?? 1;
       const xMargin = xFirst === xLast ? Math.max(.01, Math.abs(xFirst) * .05) : 0;
       const xMin = xFirst - xMargin, xMax = xLast + xMargin;
-      let [yLow, yHigh] = points ? extent(points) : [0, 1];
+      let [yLow, yHigh] = data.yExtent ?? (points ? extent(points) : [0, 1]);
       for (const curve of data.curves ?? []) {
         const [low, high] = extent(curve.points);
         yLow = Math.min(yLow, low);

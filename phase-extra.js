@@ -13,6 +13,7 @@
   const dataByMode = new Map();
   const thermalUnits = {mW: "mW", Wg: "W/g", percent: "%", mg: "mg"};
   const temperatureUnits = {C: "°C", K: "K"};
+  const seriesUnits = {temperature: "°C", kelvin: "K", seconds: "s", indexer: ""};
   const qUnits = {"A^-1": "Å⁻¹", "nm^-1": "nm⁻¹"};
   const inputUnits = {units: thermalUnits, temperatureUnit: temperatureUnits, qInputUnit: qUnits};
   let active = "", context, mapProjection, lastResult, lastFile;
@@ -233,7 +234,7 @@
         fieldRow(select("axis", t("diffAxis"), [["q", t("diffQ")], ["angle", t("diffAngle")]])));
       if (q) formats.append(fieldRow(select("qInputUnit", t("qInputUnit"), Object.entries(qUnits))));
       if (settings.kind === "series") formats.append(fieldRow(select("axisSeries", t("seriesAxis"),
-        [["seconds", t("seconds")], ["temperature", t("temperature")], ["indexer", t("indexer")]])));
+        Object.keys(seriesUnits).map(key => [key, t(key)]))));
       if (!q) parameters.append(fieldRow(number("wavelength", t("wavelength"), .05, 5)));
       parameters.append(fieldRow(number("incidence", t("geometry"), 0, 20, true),
         number("tolerance", t("tolerance", {unit}), q ? .0001 : .001, q ? .25 : 3)));
@@ -319,6 +320,9 @@
   function install(mode, target, where, name, text) {
     const settings = target.settings;
     const data = parse(mode, text, settings);
+    const axisHint = mode === "diffraction" && settings.kind === "series" ? extra.diffractionSeriesAxisHint(data) : null;
+    const coordinateChanged = axisHint && settings.axisSeries !== axisHint;
+    if (coordinateChanged) settings.axisSeries = axisHint;
     const unitHints = mode === "thermal" ? extra.thermalUnitHints(data, settings.kind) :
       mode === "diffraction" ? {qInputUnit: extra.diffractionInputHint(data, settings)} : null;
     target.files.set(where, {data, unitHints, name, simulated:false, frame:0});
@@ -331,7 +335,7 @@
       target.settings.mass = "";
     }
     if (active === mode) {
-      if (needsDscMetadata) renderInputs();
+      if (needsDscMetadata || coordinateChanged) renderInputs();
       render();
     }
   }
@@ -527,6 +531,7 @@
       file.mapFrames = frames;
       file.track = null;
     }
+    mainPlot.yExtent = [file.map.low, file.map.high];
     const key = [settings.traceAt, settings.traceWidth].join("/");
     if (file.track?.key !== key) file.track = {key, rows: extra.track(frames, settings)};
     const covered = file.track.rows.filter(row => row.covered);
@@ -621,7 +626,9 @@
   function render() {
     const file = record(), settings = options();
     const isSeries = active === "diffraction" && settings.kind === "series";
-    const title = {diffraction: isSeries ? "seriesTitle" : "diffTitle", thermal: settings.kind + "Title",
+    const isTemperature = settings.axisSeries === "temperature" || settings.axisSeries === "kelvin";
+    const diffractionTitle = isSeries ? (isTemperature ? "seriesTitle" : "inSituTitle") : "diffTitle";
+    const title = {diffraction: diffractionTitle, thermal: settings.kind + "Title",
       xps: "xpsTitle", saed: "saedTitle"};
     const renderResult = {diffraction, thermal, xps, saed};
     const name = file ? file.simulated ? context.exampleName(file.source, file.preset) : file.name || t("pasted") : "";
@@ -661,17 +668,26 @@
       const frames = file.data.frames;
       el("frame").max = frames.length - 1;
       el("frame").value = file.frame;
-      el("frame-value").textContent = fmt(frames[file.frame].index) + " · " + t(settings.axisSeries);
-      el("frame").setAttribute("aria-valuetext", el("frame-value").textContent);
-      mapCanvas.setAttribute("aria-label", t("seriesMap") + " · " + t("frames", {n: frames.length}));
+      const unit = seriesUnits[settings.axisSeries];
+      const withUnit = value => unit ? value + " " + unit : value;
+      const coordinate = fmt(frames[file.frame].index);
+      const range = withUnit(fmt(frames[0].index) + "–" + fmt(frames.at(-1).index));
+      const mapTitle = t("seriesMap") + " · " + range;
+      const frameValue = withUnit(coordinate);
+      el("map-title").textContent = mapTitle;
+      el("frame-value").textContent = frameValue;
+      el("frame").setAttribute("aria-valuetext", t(settings.axisSeries) + " " + coordinate);
+      el("chart").setAttribute("aria-label", t("diffTitle") + " · " + t(settings.axisSeries) + " " + coordinate);
+      mapCanvas.setAttribute("aria-label", [mapTitle, t(settings.axisSeries), t("frames", {n: frames.length})].join(" · "));
       el("color-range").textContent = t("colorRange", {min: fmt(file.map.low, 1), max: fmt(file.map.high, 1)});
       drawMap();
     }
     const secondaryOptions = lastResult?.secondary;
     el("secondary").hidden = !secondaryOptions;
     if (secondaryOptions) {
-      el("secondary-title").textContent = t(lastResult.secondaryTitle);
-      el("secondary-chart").setAttribute("aria-label", t(lastResult.secondaryTitle));
+      const label = t(lastResult.secondaryTitle);
+      el("secondary-title").textContent = label;
+      el("secondary-chart").setAttribute("aria-label", isSeries ? label + " · " + t(settings.axisSeries) : label);
       secondary.draw(secondaryOptions);
     }
     el("empty").hidden = !!file;
