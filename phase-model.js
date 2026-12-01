@@ -3,6 +3,7 @@
   "use strict";
 
   const MAX_LINES = 120000;
+  const MAX_TABLE_VALUE = 1e15;
   const defaults = {
     xrd: {tolerance: 0.18, threshold: 4, wavelength: 1.5406, substrate: "auto"},
     ftir: {tolerance: 8, threshold: 5, ordinate: "absorbance"},
@@ -50,7 +51,7 @@
         continue;
       }
       if (delimiter && (type !== delimiter || width !== columns.length)) throw Error("delimiterError");
-      if (row.some(number => Math.abs(number) > 1e15)) throw Error("axisError");
+      if (row.some(number => Math.abs(number) > MAX_TABLE_VALUE)) throw Error("axisError");
       delimiter = type;
       width = columns.length;
       rows.push(row);
@@ -120,10 +121,25 @@
     return decode(await file.arrayBuffer());
   }
 
+  function absorbanceFromTransmittance(percent) {
+    if (percent <= 0) throw Error("transmittanceError");
+    return 2 - Math.log10(percent);
+  }
+
+  function transmittanceFromAbsorbance(absorbance) {
+    const percent = 10 ** (2 - absorbance);
+    if (!(percent > 0 && percent <= MAX_TABLE_VALUE)) throw Error("ftirConversionRange");
+    return percent;
+  }
+
+  function convertFtirOrdinate(points, target) {
+    const convert = target === "transmittance" ? transmittanceFromAbsorbance : absorbanceFromTransmittance;
+    return points.map(([x, y]) => [x, convert(y)]);
+  }
+
   function signal(points, mode, settings) {
     if (mode !== "ftir" || settings.ordinate !== "transmittance") return points.map(point => point[1]);
-    if (points.some(point => point[1] <= 0)) throw Error("transmittanceError");
-    return points.map(point => -Math.log10(point[1] / 100));
+    return points.map(([, percent]) => absorbanceFromTransmittance(percent));
   }
 
   function baseline(values, mode) {
@@ -177,7 +193,7 @@
 
   function detect(points, mode, settings) {
     const raw = signal(points, mode, settings);
-    // Keep the plotted curve raw. A three-point filter is applied for detection.
+    // Apply the three-point filter to the detection signal, independently of the displayed curve.
     const smooth = raw.map((y, i) => (i > 0 && i < raw.length - 1 ? (raw[i - 1] + 2 * y + raw[i + 1]) / 4 : y));
     const bg = baseline(smooth, mode);
     const corrected = smooth.map((y, i) => y - bg[i]);
@@ -360,7 +376,7 @@
     return fields.map(read => matches.length ? JSON.stringify(matches.map(read)) : "");
   }
 
-  const api = {defaults, parse, readTable, headerColumn, ftirOrdinateHint, readFile, xrdDomain,
+  const api = {defaults, parse, readTable, headerColumn, ftirOrdinateHint, convertFtirOrdinate, readFile, xrdDomain,
     analyze, compareSpacings, detect, spacing, lowerBound, referenceEvidenceHeaders, referenceEvidence};
   if (typeof module === "object" && module.exports) module.exports = api;
   else global.PhaseModel = api;

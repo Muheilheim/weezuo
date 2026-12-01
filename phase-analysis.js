@@ -27,6 +27,8 @@
   const fmt = (value, precision = digits()) => Number.isFinite(value) ?
     new Intl.NumberFormat(locale(), {maximumFractionDigits: precision, useGrouping: false}).format(value) : "—";
   const spectrumLabel = () => t(mode === "ftir" ? current().settings.ordinate : "intensity");
+  const ftirPlotOrdinate = state => state.sample?.ftirView?.ordinate ?? state.settings.ordinate;
+  const nextFtirOrdinate = state => ftirPlotOrdinate(state) === "absorbance" ? "transmittance" : "absorbance";
   const excitation = state => state.sample?.simulated ? state.sample.laser : state.settings.laser;
 
   function node(tag, content, className) {
@@ -307,16 +309,6 @@
     el("blank-item").hidden = !blank;
     el("blank-name").textContent = blank ? blank.simulated ? t("blankDemo") : blank.name : "";
     el("plot-title").textContent = t(mode + "Plot");
-    el("chart").setAttribute("aria-label", t(mode + "Plot") + " · " + datasetName());
-    const context = [];
-    if (sample) {
-      context.push(t(sample.simulated ? "simulated" : "imported"));
-      context.push(fmt(sample.points[0][0]) + "–" + fmt(sample.points.at(-1)[0]) + " " + unit());
-      if (mode === "xrd") context.push("λ " + fmt(settings.wavelength, 5) + " Å");
-      if (mode === "raman" && excitation(current())) context.push("λ " + fmt(Number(excitation(current())), 2) + " nm");
-      if (mode === "ftir") context.push(spectrumLabel());
-    }
-    el("result-context").textContent = context.join(" · ");
     const support = samples.evidence(mode, selected, library);
     const demo = el("demo");
     demo.disabled = !support && !pausedImport;
@@ -533,6 +525,7 @@
     const peaks = state.result?.peaks || [];
     el("peak-x").textContent = t(mode + "X");
     el("peak-d").hidden = mode !== "xrd";
+    el("peak-y").textContent = t("rawY") + (mode === "ftir" ? " · " + spectrumLabel() : "");
     el("peaks-info").textContent = peaks.length ? t("peakInfo", {
       n: peaks.length, unassigned: peaks.filter(peak => peak.status === "unassigned").length
     }) : "";
@@ -580,13 +573,36 @@
 
   function renderPlot() {
     const state = current();
+    const {sample, settings} = state;
+    const ftir = mode === "ftir";
+    const view = ftir ? sample?.ftirView : null;
+    const yLabel = ftir ? t(ftirPlotOrdinate(state)) : t("intensity");
+    const chartLabel = [t(mode + "Plot"), datasetName(), ftir ? yLabel : ""].filter(Boolean).join(" · ");
+    el("chart").setAttribute("aria-label", chartLabel);
+    const context = [];
+    if (sample) {
+      context.push(t(sample.simulated ? "simulated" : "imported"));
+      context.push(fmt(sample.points[0][0]) + "–" + fmt(sample.points.at(-1)[0]) + " " + unit());
+      if (mode === "xrd") context.push("λ " + fmt(settings.wavelength, 5) + " Å");
+      if (mode === "raman" && excitation(state)) context.push("λ " + fmt(Number(excitation(state)), 2) + " nm");
+      if (ftir) context.push(yLabel);
+    }
+    el("result-context").textContent = context.join(" · ");
+    if (ftir) {
+      const button = el("plot-ordinate");
+      button.disabled = !sample;
+      button.textContent = t(nextFtirOrdinate(state) === "transmittance" ? "showTransmittance" : "showAbsorbance");
+      el("plot-ordinate-status").textContent = view?.error ? t(view.error) : "";
+    }
+
     const reference = selectedReference();
     el("ref-legend").hidden = !reference;
     el("ref-label").textContent = reference ? t("refLabel") + " · " + reference.group.name : "";
     PhasePlot.draw({
-      points: state.sample?.points ?? null, blank: state.blank?.points ?? null,
+      points: view?.points ?? sample?.points ?? null, blank: state.blank?.points ?? null,
       peaks: state.result?.peaks ?? [], markers: state.markers, focusPeak: state.focusPeak, reference,
-      reverse: mode === "ftir", xLabel: t(mode + "X"), yLabel: spectrumLabel(),
+      peakY: view?.points ? peak => view.points[peak.i][1] : undefined,
+      reverse: ftir, xLabel: t(mode + "X"), yLabel,
       locale: locale(), digits: digits(), onPick: focusPeak
     });
   }
@@ -664,13 +680,18 @@
       if (mode === "xrd") settings.substrate = el("substrate").value;
       if (mode === "ftir") {
         settings.ordinate = el("ordinate").value;
-        if (state.sample?.simulated && settings.ordinate !== state.settings.ordinate) {
-          const example = state.sample.absorbance;
-          state.sample.points = settings.ordinate === "transmittance" ?
-            example.map(([x, absorbance]) => [x, 100 * 10 ** (-absorbance)]) : example;
-        }
-        if (settings.ordinate === "transmittance" && state.sample?.points.some(point => point[1] <= 0)) {
-          throw Error("transmittanceError");
+        const sample = state.sample;
+        if (sample && settings.ordinate !== state.settings.ordinate) {
+          let points = sample.points;
+          if (sample.simulated) {
+            points = settings.ordinate === "transmittance" ?
+              model.convertFtirOrdinate(sample.absorbance, "transmittance") : sample.absorbance;
+          }
+          if (settings.ordinate === "transmittance" && points.some(point => point[1] <= 0)) {
+            throw Error("transmittanceError");
+          }
+          sample.points = points;
+          sample.ftirView = null;
         }
       }
       if (mode === "raman" && !state.sample?.simulated) {
@@ -846,6 +867,19 @@
   for (const key of ["tolerance", "threshold", "wavelength", "substrate", "ordinate", "laser"]) {
     el(key).addEventListener("change", applySettings);
   }
+  el("plot-ordinate").addEventListener("click", () => {
+    const state = current();
+    if (mode !== "ftir" || !state.sample) return;
+    const {sample, settings} = state;
+    const ordinate = nextFtirOrdinate(state);
+    try {
+      sample.ftirView = ordinate === settings.ordinate ? null :
+        {ordinate, points: model.convertFtirOrdinate(sample.points, ordinate)};
+    } catch (error) {
+      sample.ftirView = {error: error.message};
+    }
+    renderPlot();
+  });
   el("markers").addEventListener("change", () => {
     current().markers = el("markers").checked;
     renderPlot();

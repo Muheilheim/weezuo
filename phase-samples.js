@@ -1,6 +1,7 @@
 /* Composition presets mirror drawing.html. Diffraction and band examples use cited library entries. */
 (function (global) {
   "use strict";
+  const phase = typeof module === "object" && module.exports ? require("./phase-model.js") : global.PhaseModel;
 
   const materials = [
     {key:"CsPbBr3", label:"CsPbBr₃", drawing:"Cs|Pb|Br", lead:true,
@@ -140,7 +141,7 @@
     });
     const native = shape(lines, lo, hi, Math.ceil((hi - lo) / (isFTIR ? .5 : .15)) + 1, isFTIR ? .62 : 950);
     const points = isFTIR && settings.ordinate === "transmittance" ?
-      native.map(([x,y]) => [x,100 * 10 ** (-y)]) : native;
+      phase.convertFtirOrdinate(native, "transmittance") : native;
     return {points, absorbance:isFTIR ? native : undefined, source, laser:source.group.laser || ""};
   }
 

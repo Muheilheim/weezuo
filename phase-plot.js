@@ -189,7 +189,7 @@
       const ranked = data.peaks.slice().sort((a, b) => b.prominence - a.prominence);
       for (const peak of ranked) {
         if (!data.markers && peak !== data.focusPeak) continue;
-        const screenX = toX(peak.x), screenY = toY(peak.y);
+        const screenX = toX(peak.x), screenY = toY(data.peakY?.(peak) ?? peak.y);
         const focused = peak === data.focusPeak;
         const ink = peak.blank ? color("phase-blank") : color("phase-reference");
         ctx.fillStyle = ink;

@@ -10,16 +10,16 @@
   <link rel="stylesheet" href="./styles.css?v=1eff3cc10d7e">
   <link rel="stylesheet" href="./phase-analysis.css?v=1f2912019262">
   <script defer src="./phase-reference.js?v=7ed87ef5cb53"></script>
-  <script defer src="./phase-model.js?v=6c1768ab442f"></script>
-  <script defer src="./phase-samples.js?v=ea83213f1eae"></script>
-  <script defer src="./phase-strings.js?v=fe5ff5ca16c3"></script>
+  <script defer src="./phase-model.js?v=bd01e7e82e32"></script>
+  <script defer src="./phase-samples.js?v=dbea7b199be9"></script>
+  <script defer src="./phase-strings.js?v=2d1be20c56e6"></script>
   <script defer src="./phase-sample-strings.js?v=f8cb7813022d"></script>
-  <script defer src="./phase-plot.js?v=a3c163d370b5"></script>
+  <script defer src="./phase-plot.js?v=cd41bdac4d55"></script>
   <link rel="stylesheet" href="./phase-extra.css?v=047f3268403c">
   <script defer src="./phase-extra-model.js?v=692084c06885"></script>
   <script defer src="./phase-extra-strings.js?v=bbef11fb4a0f"></script>
   <script defer src="./phase-extra.js?v=c457a948d265"></script>
-  <script defer src="./phase-analysis.js?v=7d7a83e5b29f"></script>
+  <script defer src="./phase-analysis.js?v=de5d9d403f6e"></script>
   <link rel="stylesheet" href="./workspace-header.css?v=c8a4577a8043">
 </head>
 <body class="phase-page">
@@ -87,7 +87,7 @@
             <button id="phase-demo" class="phase-link-button" type="button">载入示例</button>
           </div>
           <div data-for="ftir" class="phase-fields phase-import-ordinate" hidden>
-            <label><span data-t="ordinate">纵轴类型</span><select id="phase-ordinate">
+            <label><span data-t="ordinate">输入纵轴</span><select id="phase-ordinate">
               <option value="absorbance" data-t="absorbance">吸光度</option>
               <option value="transmittance" data-t="transmittance">透过率 (%T)</option>
             </select></label>
@@ -159,10 +159,12 @@
               <p id="phase-result-context" class="phase-note"></p>
             </div>
             <div class="phase-result-actions">
+              <button id="phase-plot-ordinate" class="phase-button" type="button" aria-controls="phase-chart" data-for="ftir" hidden disabled>显示透过率 (%T)</button>
               <button id="phase-peaks-jump" class="phase-link-button" type="button" data-phase-jump="phase-peak-title" data-t="viewPeaks">查看峰表 ↓</button>
               <button id="phase-export" class="phase-button" type="button" disabled data-t="export">导出峰表 ↓</button>
             </div>
           </div>
+          <p id="phase-plot-ordinate-status" class="phase-message" role="status" data-error="true" data-for="ftir" hidden></p>
           <div id="phase-chart-source" class="phase-provenance"></div>
           <div class="phase-chart">
             <canvas id="phase-chart" role="img" aria-label="谱图"></canvas>
@@ -201,7 +203,7 @@
           <p id="phase-no-peaks" class="phase-note"></p>
           <div id="phase-peak-scroll" class="phase-table-scroll" tabindex="0" aria-labelledby="phase-peak-title" hidden>
             <table class="phase-table">
-              <thead><tr><th scope="col" id="phase-peak-x">2θ (°)</th><th id="phase-peak-d" scope="col">d (Å)</th><th scope="col" data-t="rawY">原始纵轴</th><th scope="col" data-t="assignment">参考匹配</th></tr></thead>
+              <thead><tr><th scope="col" id="phase-peak-x">2θ (°)</th><th id="phase-peak-d" scope="col">d (Å)</th><th id="phase-peak-y" scope="col">原始纵轴</th><th scope="col" data-t="assignment">参考匹配</th></tr></thead>
               <tbody id="phase-peak-rows"></tbody>
             </table>
           </div>
