@@ -15,16 +15,26 @@ function parseJV(text){
   if(cells.length!==2)fail('columns');
   if(cells.every(x=>numeric.test(x)&&finite(Number(x))))points.push(cells.map(Number));
   else if(!header&&!points.length&&cells.every(x=>/[a-zA-Z\u4e00-\u9fff]/.test(x)&&!/^[-+]?(?:nan|inf(?:inity)?)$/i.test(x))){
-   const v=cells[0].normalize('NFKC'),j=cells[1].normalize('NFKC').replace(/\s/g,'').replace(/\^/g,'').replace(/\u2212/g,'-').replace(/\/?cm-2/gi,'/cm2');
+   const v=cells[0].normalize('NFKC');
+   // Normalize both solidus and inverse-area notation before detecting plain currents.
+   const j=cells[1].normalize('NFKC').replace(/\s/g,'').replace(/\^/g,'').replace(/\u2212/g,'-')
+    .replace(/[·⋅∙×*./]?cm(?:-2|\{-2\})/gi,'/cm2');
    if(!/voltage|potential|bias|spannung|电压|^(?:mV|V)(?:$|[ _([])/i.test(v))fail('header');
    if(!/current|strom|电流|^[JI](?:$|[ _([])|^(?:mA|A)(?:$|\/)/i.test(j))fail('header');
-   if(/(?:^|[^a-z])(?:uV|kV|µV|μV)(?:$|[^a-z])/i.test(v)||/[µμu]A|nA|m2(?!\d)|mm2/i.test(j.replace(/cm2/gi,'')))fail('unit');
+   if(/(?:^|[^a-z])(?:uV|kV|µV|μV)(?:$|[^a-z])/i.test(v))fail('unit');
    if(/(?:^|[^a-z])mV(?:$|[^a-z])/i.test(v))voltageUnit='mV';
    else if(/(?:^|[^a-z])V(?:$|[^a-z])/i.test(v))voltageUnit='V';
-   if(/mA\/cm2/i.test(j))currentUnit='mAcm2';
-   else if(/A\/cm2/i.test(j))currentUnit='Acm2';
-   else if(/(?:^|[^a-z])mA(?:$|[^a-z])/i.test(j))currentUnit='mA';
-   else if(/(?:^|[^a-z])A(?:$|[^a-z])/.test(j))currentUnit='A';
+   // An unsupported prefix or incomplete area expression must never fall back to A or mA.
+   const label=j.replace(/^(?:current(?:_?density)?|strom(?:dichte)?|电流(?:密度)?|[JI])/i,'');
+   const pattern=/(?:^|[^a-zμ])([a-zμ]*a)(?![a-z])/gi,amps=pattern.exec(label);
+   if(amps){
+    const symbol=amps[1],suffix=label.slice(pattern.lastIndex);
+    if(pattern.test(label))fail('unit');
+    if(!/^m?[aA]$/.test(symbol))fail('unit');
+    const density=/^\/cm2(?=$|[\])}])/i.test(suffix);
+    if(!density&&/^[·⋅∙×*./a-zμ0-9-]|cm|mm|m-?2/i.test(suffix))fail('unit');
+    currentUnit=(symbol.length===2?'mA':'A')+(density?'cm2':'');
+   }else if(/cm|mm|m-?2|[µμ]/i.test(label))fail('unit');
    header=true;
   }else fail('format');
   if(points.length>20000)fail('count');

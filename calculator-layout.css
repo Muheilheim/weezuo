@@ -230,3 +230,104 @@
   #resistance-calculator .rl-metrics { gap: 9px; }
   #resistance-calculator .rl-metrics dt { margin-bottom: 4px; }
 }
+
+/* EIS circuit preview, measured traces and diagnostics. */
+#eis-calculator .calc-workspace > .rl-main { min-height: 560px; }
+#eis-calculator .rl-field select { font-size: 13px; padding-inline: 8px; }
+#eis-calculator .rl-field :disabled { opacity: .56; }
+.eis-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.eis-check { display: flex; align-items: center; gap: 9px; font-size: 13px; min-height: 44px; margin: -4px 0 12px; }
+.eis-check input { flex: none; width: 17px; height: 17px; accent-color: var(--teal); margin: 0; }
+#eis-metrics:empty { display: none; }
+#eis-metrics { gap: 8px; }
+#eis-metrics > div { padding: 10px 12px; }
+#eis-metrics dt { margin-bottom: 4px; }
+#eis-metrics dd { font-size: clamp(18px, 2.2vw, 25px); }
+#eis-circuit { margin: 24px auto; padding: 24px 12px; background: color-mix(in srgb,var(--soft) 40%,var(--surface)); text-align: center; border-radius: 8px; }
+#eis-circuit svg { display: block; width: min(100%, 530px); margin: 0 auto; fill: none; stroke: var(--teal); stroke-width: 2; stroke-linejoin: round; }
+#eis-circuit text { fill: var(--ink); stroke: none; font: 500 18px var(--sans); text-anchor: middle; }
+#eis-circuit p { margin: 12px 0 0; font-size: 14px; }
+#eis-context { font-variant-numeric: tabular-nums; }
+#eis-warnings { border-color: var(--orange); }
+#eis-plots .el-chart-title { display: none; }
+#eis-plots svg { max-width: 640px; margin: 0 auto; }
+#eis-plots .el-fit { stroke: var(--orange); stroke-width: 2; }
+#eis-plots .el-point { r: 2.6px; }
+#eis-plots .el-line { stroke-width: 2; }
+.eis-switch { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-top: 12px; }
+.eis-switch button { background: transparent; padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; font-size: 13px; min-height: 44px; color: var(--muted); }
+.eis-switch button:hover { background: var(--soft); }
+.eis-switch button[aria-pressed=true] { border-color: var(--teal); color: var(--ink); font-weight: 600; }
+.eis-legend { display: flex; justify-content: flex-end; gap: 14px; font-size: 12px; color: var(--muted); margin: 12px 8px 0; }
+.eis-legend span { display: inline-flex; gap: 6px; align-items: center; }
+.eis-legend span::before { content: ''; width: 20px; border-top: 2px solid var(--teal); }
+.eis-legend .fit::before { border-color: var(--orange); border-top-style: dashed; }
+.eis-legend .input::before { width: 7px; height: 7px; background: var(--teal); border: 0; border-radius: 50%; }
+#eis-table table, .measure-batch table { font-variant-numeric: tabular-nums; }
+#eis-table th, .measure-batch th { background: color-mix(in srgb,var(--soft) 60%,var(--surface)); }
+#eis-table :is(td, th):not(:first-child) { text-align: right; }
+.measure-batch { margin: 0 0 18px; border: 1px solid var(--line); background: var(--surface); padding: 16px; border-radius: 8px; }
+.batch-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.batch-heading h3 { margin: 0 auto 0 0; font: 600 17px var(--sans); }
+.measure-batch .rl-small { margin: 8px 0 0; }
+.measure-batch .el-table-wrap { max-height: 340px; margin-top: 12px; }
+.measure-batch th { position: sticky; top: 0; }
+.measure-batch td { padding: 6px 9px; }
+.measure-batch :is(td,th):first-child { max-width: 230px; min-width: 120px; white-space: normal; overflow-wrap: anywhere; }
+.measure-batch td:last-child { white-space: normal; min-width: 140px; }
+.measure-batch [aria-current=true] { background: var(--soft); }
+.measure-batch :is([data-state=error],[data-state=review]) td:nth-child(2) { color: var(--orange); font-weight: 600; }
+.batch-link { display: block; color: var(--teal); background: transparent; border: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; font-weight: 600; }
+@media (max-width: 900px) { .eis-switch button { padding: 7px; } }
+@media (max-width: 680px) {
+ #eis-calculator .calc-workspace > .rl-main { min-height: 0; }
+ #eis-plots .el-chart text { font-size: 21px; }
+ #eis-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+ #eis-metrics > div { padding: 8px 6px; }
+ #eis-metrics dd { font-size: 17px; }
+ .eis-switch button { flex: 1 1 auto; font-size: 12px; padding-inline: 4px; }
+ .batch-heading h3 { flex-basis: 100%; }
+ .batch-heading button { flex: 1 0 auto; padding-inline: 9px; }
+ .measure-batch { padding: 12px; }
+}
+@media (max-width: 380px) { #eis-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+/* Keep the analysis action in view as users inspect long spectra. */
+@media(min-width:681px) {
+ #eis-calculator .calc-workspace { overflow: clip; }
+ #eis-calculator .calc-workspace > .rl-main { min-height: clamp(570px, 74dvh, 760px); grid-template-columns: clamp(248px, 29%, 310px) minmax(0, 1fr); }
+ #eis-calculator .rl-controls { position: sticky; top: var(--homepage-scroll-padding,98px); align-self: start; height: clamp(570px, 74dvh, 760px); }
+ #eis-calculator .rl-output { border-left: 1px solid var(--line); margin-left: -1px; }
+ #eis-calculator .calc-result-actions { margin-top:auto; }
+ #eis-calculator .calc-results-scroll { padding-bottom: 12px; }
+ #eis-circuit { margin-block: 36px; }
+}
+#eis-calculator .calc-controls-scroll { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
+#eis-plots .el-fit { pointer-events:none; }
+#eis-plots .el-point:hover { r: 5px; cursor: crosshair; }
+#eis-calculator #eis-metrics dd { font-variant-numeric: tabular-nums; }
+#eis-calculator .eis-check:has(input:disabled) { display:none; }
+.measure-batch .rl-small:empty { display: none; }
+.measure-batch .batch-link { max-width: 100%; overflow-wrap: anywhere; }
+.measure-batch .el-table-wrap { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
+
+@media (max-width: 680px) {
+ #eis-table :is(td, th) { padding: 7px 3px; white-space: normal; font-size: 11px; }
+ #eis-table tr > :first-child { padding-left: 0; }
+ #eis-table tr > :last-child { padding-right: 0; }
+ #eis-table td { overflow-wrap: anywhere; }
+ #eis-table table { table-layout: fixed; }
+ #eis-table tr > :last-child:nth-child(3) { width: 43%; }
+ #eis-table tr > :first-child:nth-last-child(4) { width: 15%; }
+}
+
+.batch-scroll-hint,.batch-key { display: none; }
+@media (max-width: 680px) {
+ .measure-batch .batch-scroll-hint,.measure-batch .batch-key { display:block; font-size:12px; line-height:1.5; }
+ .measure-batch table { border-collapse:separate; border-spacing:0; }
+ .measure-batch :is(td,th):first-child { position:sticky; left:0; z-index:1; min-width:106px; width:112px; max-width:124px; background:var(--surface); box-shadow:1px 0 var(--line); }
+ .measure-batch th:first-child { z-index:2; background:var(--soft); }
+ .measure-batch [aria-current=true] td:first-child { background:var(--soft); }
+ .measure-batch .batch-link { white-space:normal; overflow-wrap:anywhere; }
+ .measure-batch .batch-key { font-weight:600; color:var(--ink); }
+}

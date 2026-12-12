@@ -34,12 +34,17 @@
   function readTable(text, widths = [2], headers) {
     if (text.length > 8 * 1024 * 1024) throw Error("sizeError");
     const rows = [];
+    function rememberHeader(line) {
+      if (!headers) return;
+      if (headers.length === 8) headers.shift();
+      headers.push(line.slice(0, 512));
+    }
     let delimiter, width;
     for (const lineText of text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
       const line = lineText.trim();
       if (!line) continue;
       if (/^(?:#|\/\/|%)/.test(line)) {
-        if (!delimiter && headers?.length < 8) headers.push(line.slice(0, 512));
+        if (!delimiter) rememberHeader(line);
         continue;
       }
       const [columns, commas, type] = split(line);
@@ -47,7 +52,7 @@
       const row = columns.map(token => value(token, commas));
       if (!widths.includes(columns.length) || row.some(number => !Number.isFinite(number))) {
         if (delimiter || !Number.isNaN(x)) throw Error("formatError");
-        if (headers?.length < 8) headers.push(line.slice(0, 512));
+        rememberHeader(line);
         continue;
       }
       if (delimiter && (type !== delimiter || width !== columns.length)) throw Error("delimiterError");
@@ -74,7 +79,14 @@
   function parse(text, mode, axis = "angle", qInputUnit) {
     const rows = [], headers = [];
     let direction = 0, repeats = 0, duplicateCount = 0;
-    for (const [x, y] of readTable(text, [2], headers)) {
+    const data = readTable(text, [2], headers);
+    if (mode === "xrd" && axis === "angle") {
+      for (const line of headers) {
+        const label = line.normalize("NFKC").replace(/^[\s#%/"\uFEFF]+/, "").split(/[\t;,]/)[0].trim();
+        if (/^(?:q(?:xy|[xyz])?|d(?:[ _-]?spacing)?|scattering[ _-]?vector|momentum[ _-]?transfer|netzebenenabstand|散射矢量|晶面间距)(?:$|[^a-z])/i.test(label)) throw Error("xrdAxisConflict");
+      }
+    }
+    for (const [x, y] of data) {
       const domain = mode === "xrd" ? xrdDomain(x, axis, qInputUnit) :
         mode === "ftir" ? x > 0 && x <= 25000 : Math.abs(x) <= 20000;
       if (!domain) throw Error("axisError");

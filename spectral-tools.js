@@ -14,7 +14,7 @@ function selectTool(key,focus=false){
 tabs.forEach((tab,index)=>{
   tab.addEventListener("click",()=>{
     selectTool(tab.dataset.pvTool);
-    history.replaceState(null,"","#"+tab.dataset.pvTool);
+    history.replaceState(null,"","#"+tab.dataset.pvTool);window.dispatchEvent(new Event("pv-route-change"));
   });
   tab.addEventListener("keydown",event=>{
     let next;
@@ -112,7 +112,7 @@ function transfer(j,message,reference=null){
     message.textContent="Reference Jsc updated in the resistance lab.";
   }
   selectTool("solar-cell-tools",true);
-  history.replaceState(null,"","#solar-cell-tools");
+  history.replaceState(null,"","#solar-cell-tools");window.dispatchEvent(new Event("pv-route-change"));
   $("solar-cell-tools").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
 }
 
@@ -819,7 +819,7 @@ $("eq-to-bandgap").addEventListener("click",()=>{
   useSpectrum.checked=true;
   useSpectrum.dispatchEvent(new Event("change",{bubbles:true}));
   selectTool("bandgap-jsc",true);
-  history.replaceState(null,"","#bg-voc");
+  history.replaceState(null,"","#bg-voc");window.dispatchEvent(new Event("pv-route-change"));
   const target=$("bg-eqe-voc-legend").hidden?$("bg-eqe-spectrum"):$("bg-combined-plot");
   target.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
 });

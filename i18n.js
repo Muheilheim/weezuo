@@ -2,6 +2,7 @@
 (function (root) {
   "use strict";
   const rows = [
+    ["Your imported or pasted EQE stays in this browser.", "Ihre importierten oder eingefügten EQE-Daten bleiben in diesem Browser.", "导入或粘贴的 EQE 数据只在当前浏览器中处理。"],
     ["07 / IMPEDANCE", "07 / IMPEDANZ", "07 / 阻抗"],
     ["EIS analysis", "EIS-Analyse", "EIS 分析"],
     ["08 / TRANSPORT", "08 / TRANSPORT", "08 / 输运"],
@@ -706,11 +707,35 @@
       observer.observe(translationRoot, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:["aria-label", "aria-valuetext", "placeholder", "title", "alt"]});
     }
     const pages = {en:"index.html", de:"de.html", zh:"zh.html"};
-    document.querySelectorAll("[data-language]").forEach(link => {
-      link.href = "./" + pages[link.dataset.language] + location.hash;
+    const links = [...document.querySelectorAll("[data-language]")];
+    function updateLanguageLinks() {
+      for (const link of links) link.href = "./" + pages[link.dataset.language] + location.hash;
+    }
+    updateLanguageLinks();
+    window.addEventListener("hashchange", updateLanguageLinks);
+    window.addEventListener("pv-route-change", updateLanguageLinks);
+    // Keep unsaved measurements in their original tab without persisting or transferring data.
+    const workspace = document.getElementById("solar-cell-tools");
+    const initialData = new Map(Array.from(workspace?.querySelectorAll("textarea") || [], field => [field, field.value]));
+    let edited = false;
+    workspace?.addEventListener("input", event => { if (event.isTrusted) edited = true; });
+    function hasData() {
+      return edited || !!workspace?.querySelector(".measure-batch:not([hidden])") ||
+        [...(workspace?.querySelectorAll("textarea, input[type=file]") || [])].some(field => field.value.trim() && field.value !== initialData.get(field));
+    }
+    for (const link of links) link.addEventListener("click", event => {
+      updateLanguageLinks();
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (link.dataset.language === language) { event.preventDefault(); return; }
+      if (!hasData()) { link.removeAttribute("target"); return; }
+      link.target = "_blank";
+      link.rel = "noopener";
+      const toast = document.getElementById("toast");
+      if (toast) {
+        toast.textContent = {en:"The translation opens in a new tab. Your inputs stay here.", de:"Die Übersetzung öffnet sich in einem neuen Tab. Ihre Eingaben bleiben hier.", zh:"译文将在新标签页打开，已输入的数据保留在本页。"}[language];
+        toast.classList.add("visible");
+        setTimeout(() => toast.classList.remove("visible"), 5000);
+      }
     });
-    window.addEventListener("hashchange", () => document.querySelectorAll("[data-language]").forEach(link => {
-      link.href = "./" + pages[link.dataset.language] + location.hash;
-    }));
   });
 })(typeof globalThis !== "undefined" ? globalThis : this);

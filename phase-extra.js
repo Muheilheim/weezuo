@@ -416,16 +416,16 @@
       const {group: ref, supporting} = option;
       const lines = supporting.length + " / " + (spacings ? peakCount : option.inRange.length);
       const preview = node("details", null, "phase-extra-candidate");
-      preview.append(node("summary", [ref.name, ref.model, lines, ref.spaceGroup,
+      preview.append(node("summary", [context.trRef(ref.name), context.trRef(ref.model), lines, ref.spaceGroup,
         option.ambiguous ? t("spacingsAmbiguous") : ""].filter(Boolean).join(" · ")));
-      preview.append(node("p", [ref.kind, ref.location].filter(Boolean).join(" · "), "phase-note"));
+      preview.append(node("p", [context.typeText(ref), context.trRef(ref.location)].filter(Boolean).join(" · "), "phase-note"));
       if (!spacings && option.strongestMissing) preview.append(node("p", t("strongestMissing"), "phase-note"));
       if (ref.url) preview.append(sourceLink(t("source"), ref.url));
       const rows = supporting.slice().sort((a, b) => a.peak.x - b.peak.x).map(hit =>
         [fmt(hit.peak.x, 4), fmt(hit.line.center, 4), fmt(hit.centerOffset, 4),
           ...(spacings ? [fmt(100 * hit.centerOffset / hit.line.d, 3)] : []), hit.line.label || "—"]);
       preview.append(table([t("observed"), t("band"), spacings ? "Δd (Å)" : t("delta"),
-        ...(spacings ? ["Δd (%)"] : []), "hkl"], rows, ref.name));
+        ...(spacings ? ["Δd (%)"] : []), "hkl"], rows, context.trRef(ref.name)));
       group.append(preview);
     }
     return group;

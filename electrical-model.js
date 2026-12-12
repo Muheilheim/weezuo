@@ -1,9 +1,22 @@
-/* EIS: Z = Rs + [1/R + Q(j 2 pi f)^n]^-1. SCLC: doi:10.1021/acsenergylett.0c02599, eqs 1-2. */
+/* EIS circuits and independent Lin-KK screen. See README for conventions. SCLC: doi:10.1021/acsenergylett.0c02599, eqs 1-2. */
 (function(root){
 'use strict';
 const JV=typeof module==='object'&&module.exports?require('./measurement-model.js'):root.MeasurementModel;
 const EPS0=8.8541878128e-14,QE=1.602176634e-19; // F/cm and C; lengths below use cm.
 const fail=code=>{throw Error(code);},finite=Number.isFinite;
+function impedanceUnit(label){
+ // Read the entire prefix and distinguish it from a label such as "Im Ω".
+ const text=label.normalize('NFKC');
+ const pattern=/ohms?|Ω/gi,unit=pattern.exec(text);
+ if(!unit)return null;
+ if(pattern.test(text))fail('unit');
+ const before=text.slice(0,unit.index).replace(/[\s_-]+$/,'');
+ const token=before.match(/[a-zμ]+$/i)?.[0]||'';
+ const prefix=token.replace(/^(?:z?(?:real|imaginary|imag|im|re)z?|impedance|z)/i,'');
+ if(!prefix)return 'ohm';
+ if(/^(?:k|kilo)$/i.test(prefix))return 'kohm';
+ fail('unit');
+}
 function parseEIS(text){
  if(typeof text!=='string'||text.length>2000000)fail('size');
  const rows=[],numeric=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;let header=null;
@@ -13,9 +26,9 @@ function parseEIS(text){
   if(cells.length!==3)fail('eis_columns');
   if(cells.every(s=>numeric.test(s)&&finite(Number(s))))rows.push(cells.map(Number));
   else if(!header&&!rows.length&&/freq|频率|frequenz|^f(?:_|\W|$)/i.test(cells[0])&&/real|re(?:\W|_|$)|z['′]|实部/i.test(cells[1])&&/imag|im(?:\W|_|$)|z['′]{2}|z["″]|虚部/i.test(cells[2])){
-   const f=cells[0],unit=s=>/k(?:ohm|Ω)/i.test(s)?'kohm':/m(?:ohm|Ω)/i.test(s)?'unsupported':/(?:ohm|Ω)/i.test(s)?'ohm':null;
-   const u1=unit(cells[1]),u2=unit(cells[2]);if(/(?:k|m|g)hz|rad/i.test(f)||/cm|mm|m[²2]/i.test(cells[1]+cells[2])||u1==='unsupported'||u2==='unsupported'||u1&&u2&&u1!==u2)fail('unit');
-   const s=cells[2].replace(/[\s_]/g,'');header={unit:u1||u2,imag:/^[-−]|^minus|^negative/i.test(s)?'negative':'signed'};
+   const f=cells[0].replace(/\s/g,'');
+   const u1=impedanceUnit(cells[1]),u2=impedanceUnit(cells[2]);if(/(?:m|g|µ|μ|u|n)hz|rad/i.test(f)||/cm|mm|m[²2]/i.test(cells[1]+cells[2])||u1&&u2&&u1!==u2)fail('unit');
+   const s=cells[2].replace(/[\s_]/g,'');header={frequencyUnit:/khz/i.test(f)?'kHz':/hz/i.test(f)?'Hz':null,unit:u1||u2,imag:/^[-−]|^minus|^negative/i.test(s)?'negative':'signed'};
   }else fail('format');
   if(rows.length>5000)fail('eis_count');
  }
@@ -23,10 +36,12 @@ function parseEIS(text){
 }
 function normalizeEIS(data,p){
  if(!data||!Array.isArray(data.points)||data.points.length<8||data.points.length>5000||data.points.some(r=>!Array.isArray(r)||r.length!==3||!r.every(finite)))fail('format');
- if(!['ohm','kohm'].includes(p.unit)||!['signed','negative'].includes(p.imag))fail('unit');
- if(data.header&&(data.header.unit&&data.header.unit!==p.unit||data.header.imag!==p.imag))fail('mismatch');
+ const frequencyUnit=p.frequencyUnit??'Hz';
+ if(!['Hz','kHz'].includes(frequencyUnit)||!['ohm','kohm'].includes(p.unit)||!['signed','negative'].includes(p.imag))fail('unit');
+ if(data.header&&(data.header.frequencyUnit&&data.header.frequencyUnit!==frequencyUnit||data.header.unit&&data.header.unit!==p.unit||data.header.imag!==p.imag))fail('mismatch');
  const scale=p.unit==='kohm'?1000:1,seen=new Set();
  return data.points.map(([f,re,im])=>{
+  if(frequencyUnit==='kHz')f*=1000;
   if(f<=0||seen.has(f))fail('frequency');seen.add(f);
   const row=[f,re*scale,im*scale*(p.imag==='negative'?-1:1)];
   if(!row.every(finite)||Math.hypot(row[1],row[2])===0)fail('range');return row;
@@ -47,44 +62,291 @@ function solve(matrix,values){
  }
  return a.map(r=>r[n]);
 }
-function fitEIS(data,p){
- const all=normalizeEIS(data,p);if(!['rc','cpe'].includes(p.model))fail('unit');
- const lo=p.fmin??all[0][0],hi=p.fmax??all.at(-1)[0];if(!finite(lo)||!finite(hi)||lo<=0||hi<=lo)fail('window');
- const points=all.filter(r=>r[0]>=lo&&r[0]<=hi);if(points.length<8)fail('eis_count');
- const re=points.map(r=>r[1]),span=Math.max(...re)-Math.min(...re),maximum=Math.max(...points.map(r=>Math.hypot(r[1],r[2])));
- if(span<=maximum*1e-7)fail('eis_arc');
- const peak=points.reduce((a,b)=>b[2]<a[2]?b:a),rs=Math.max(Math.min(...re),maximum*1e-6),r=Math.max(span,maximum*.01),n=p.model==='rc'?1:.85;
- let theta=[Math.log(rs),Math.log(r),Math.log(1/(r*(2*Math.PI*peak[0])**n)),...(p.model==='cpe'?[n]:[])];
- const limits=[[-25,35],[-25,35],[-45,5],[.05,1]],clamp=t=>t.map((v,i)=>Math.min(limits[i][1],Math.max(limits[i][0],v)));
- theta=clamp(theta);
- const evaluate=t=>{
-  const pars=[Math.exp(t[0]),Math.exp(t[1]),Math.exp(t[2]),t.length===4?t[3]:1],values=[];
-  for(const [f,x,y]of points){const z=impedance(f,...pars),weight=Math.hypot(x,y);values.push((z[0]-x)/weight,(z[1]-y)/weight);}
-  return values;
- };
- const cost=v=>v.reduce((s,x)=>s+x*x,0);let residual=evaluate(theta),score=cost(residual),lambda=.001,converged=false,iterations=0;
- for(;iterations<160;iterations++){
-  if(score/points.length<1e-18){converged=true;break;}
-  const jac=theta.map((_,j)=>{const t=[...theta],h=1e-5;t[j]+=h;return evaluate(t).map((v,i)=>(v-residual[i])/h);});
-  const normal=jac.map(a=>jac.map(b=>a.reduce((s,v,i)=>s+v*b[i],0))),gradient=jac.map(a=>a.reduce((s,v,i)=>s+v*residual[i],0));
-  const step=solve(normal.map((row,i)=>row.map((v,j)=>v+(i===j?lambda*Math.max(normal[i][i],1e-12):0))),gradient.map(v=>-v));
-  if(!step){lambda*=10;continue;}
-  const trial=clamp(theta.map((v,i)=>v+step[i])),rr=evaluate(trial),ss=cost(rr);
-  if(finite(ss)&&ss<score){
-   const relative=(score-ss)/Math.max(score,1e-30),move=Math.max(...trial.map((v,i)=>Math.abs(v-theta[i])));
-   theta=trial;residual=rr;score=ss;lambda=Math.max(1e-10,lambda/3);
-   if(relative<1e-9&&move<1e-5){converged=true;break;}
-  }else{lambda*=10;if(lambda>1e16)break;}
+// Parameter order per branch is R, C or Q, then n for CPE. W is in series with R.
+const circuits = Object.freeze({
+ rc: 'Rs + (R ∥ C)', cpe: 'Rs + (R ∥ CPE)',
+ wrc: 'Rs + ((R + W) ∥ C)', wcpe: 'Rs + ((R + W) ∥ CPE)',
+ rc2: 'Rs + (R₁ ∥ C₁) + (R₂ ∥ C₂)', cpe2: 'Rs + (R₁ ∥ CPE₁) + (R₂ ∥ CPE₂)'
+});
+function geometry(model){
+ if(!Object.hasOwn(circuits,model))fail('unit');
+ const cpe=model.includes('cpe'),two=model.endsWith('2'),w=model.startsWith('w');
+ const keys=['Rs'];
+ for(let i=1;i<=(two?2:1);i++){
+  const suffix=two?i:'';
+  keys.push('R'+suffix,(cpe?'Q':'C')+suffix);
+  if(cpe)keys.push('n'+suffix);
  }
- const pars=[Math.exp(theta[0]),Math.exp(theta[1]),Math.exp(theta[2]),theta.length===4?theta[3]:1],tau=(pars[1]*pars[2])**(1/pars[3]),fc=1/(2*Math.PI*tau);
- if(![...pars,tau,fc,tau/pars[1],score].every(finite)||tau<=0||fc<=0)fail('range');
- const warnings=[];if(!converged)warnings.push('convergence');
- if(theta.some((v,i)=>Math.abs(v-limits[i][0])<1e-5||Math.abs(v-limits[i][1])<1e-5))warnings.push('bounds');
- if(fc<points[0][0]||fc>points.at(-1)[0])warnings.push('peak');
+ if(w)keys.push('sigma');
+ return {cpe,two,w,keys,width:cpe?3:2};
+}
+function selectEIS(data,p){
+ const all=normalizeEIS(data,p),lo=p.fmin??all[0][0],hi=p.fmax??all.at(-1)[0];
+ if(!finite(lo)||!finite(hi)||lo<=0||hi<=lo)fail('window');
+ const points=all.filter(row=>row[0]>=lo&&row[0]<=hi);
+ if(points.length<8)fail('eis_count');
+ const magnitudes=points.map(([,x,y])=>Math.hypot(x,y)).sort((a,b)=>a-b);
+ const scale=magnitudes[Math.floor(points.length/2)],floor=Math.max(1e-12,scale*1e-6);
+ if(!finite(scale)||scale<1e-12||magnitudes.at(-1)>1e18||points[0][0]<1e-15||points.at(-1)[0]>1e20)fail('range');
+ return {all,points,lo,hi,scale,floor};
+}
+function frequencies(points,denom){
+ return points.map(([f,x,y])=>{
+  const omega=2*Math.PI*f;
+  return {x,y,logW:Math.log(omega),invRoot:1/Math.sqrt(omega),weight:1/denom(x,y)};
+ });
+}
+// Analytic complex derivatives with respect to logarithmic parameters (n is linear).
+function spectrum(rows,g,t,derivatives){
+ const p=t.map((v,i)=>g.keys[i][0]==='n'?v:Math.exp(v));
+ const e=new Float64Array(2*rows.length);
+ const jac=derivatives?t.map(()=>new Float64Array(e.length)):null;
+ let sse=0,k=0;
+ for(const {x,y,logW,invRoot,weight} of rows){
+  let re=p[0],im=0;
+  if(jac)jac[0][k]=p[0]*weight;
+  for(let i=1;i<p.length-(g.w?1:0);i+=g.width){
+   const n=g.cpe?p[i+2]:1,mag=p[i+1]*Math.exp(n*logW);
+   const u=mag*Math.cos(n*Math.PI/2),v=mag*Math.sin(n*Math.PI/2);
+   const w=g.w?p.at(-1)*invRoot:0,r=p[i]+w,d=r*r+w*w;
+   const a=r/d+u,b=w/d+v,h=a*a+b*b,z=a/h,j=-b/h;
+   re+=z;im+=j;
+   if(!jac)continue;
+   const ar=(z*r-j*w)/d,ai=(j*r+z*w)/d;
+   const dr=(ar*ar-ai*ai)*weight,di=2*ar*ai*weight;
+   jac[i][k]=p[i]*dr;jac[i][k+1]=p[i]*di;
+   if(g.w){
+    jac.at(-1)[k]=w*(dr+di);jac.at(-1)[k+1]=w*(di-dr);
+   }
+   const zr=(j*j-z*z)*weight,zi=-2*z*j*weight;
+   const qr=zr*u-zi*v,qi=zr*v+zi*u;
+   jac[i+1][k]=qr;jac[i+1][k+1]=qi;
+   if(g.cpe){
+    jac[i+2][k]=qr*logW-qi*Math.PI/2;jac[i+2][k+1]=qi*logW+qr*Math.PI/2;
+   }
+  }
+  e[k]=(re-x)*weight;e[k+1]=(im-y)*weight;
+  sse+=e[k]**2+e[k+1]**2;k+=2;
+ }
+ return {p,e,jac,sse};
+}
+function dot(a,b){
+ let v=0;for(let i=0;i<a.length;i++)v+=a[i]*b[i];return v;
+}
+function normalEquations(jac,e){
+ const norms=jac.map(col=>Math.max(1e-25,Math.sqrt(dot(col,col))));
+ const matrix=jac.map((a,i)=>jac.map((b,j)=>dot(a,b)/(norms[i]*norms[j])));
+ const rhs=jac.map((a,i)=>-dot(a,e)/norms[i]);
+ return {matrix,rhs,norms};
+}
+function optimize(rows,g,limits,seed){
+ const clamp=t=>t.map((v,i)=>Math.min(limits[i][1],Math.max(limits[i][0],v)));
+ let theta=clamp(seed),lambda=.001,iterations=0,converged=false;
+ let cur=spectrum(rows,g,theta,true);
+ for(;iterations<120;iterations++){
+  if(cur.sse/rows.length<1e-23){converged=true;break;}
+  const {matrix,rhs,norms}=normalEquations(cur.jac,cur.e);
+  if(Math.max(...rhs.map(Math.abs))<1e-10*Math.sqrt(cur.sse)){converged=true;break;}
+  let improved=false;
+  while(lambda<=1e12){
+   const step=solve(matrix.map((row,i)=>row.map((v,j)=>i===j?v+lambda:v)),rhs);
+   if(step){
+    const trial=clamp(theta.map((v,i)=>v+step[i]/norms[i]));
+    const test=spectrum(rows,g,trial,false);
+    if(finite(test.sse)&&test.sse<cur.sse){
+     const move=Math.max(...trial.map((v,i)=>Math.abs(v-theta[i])));
+     converged=move<1e-6&&cur.sse-test.sse<cur.sse*1e-9;
+     theta=trial;cur=spectrum(rows,g,theta,true);lambda=Math.max(1e-12,lambda/3);
+     improved=true;break;
+    }
+   }
+   lambda*=8;
+  }
+  if(converged||!improved)break;
+ }
+ return {...cur,theta,iterations,converged};
+}
+function initialFits(points,g,scale){
+ const real=points.map(a=>a[1]),min=Math.min(...real),max=Math.max(...real);
+ const span=max-min;
+ if(span<=Math.max(scale,Math.abs(max))*1e-7)fail('eis_arc');
+ const rs=Math.max(min,scale*1e-6);
+ const peaks=points.filter((p,i)=>i>0&&i<points.length-1&&p[2]<=points[i-1][2]&&p[2]<points[i+1][2]).sort((a,b)=>a[2]-b[2]);
+ const peak=peaks[0]||points.reduce((a,b)=>b[2]<a[2]?b:a);
+ const seed=(r,f,n)=>[Math.log(r),-Math.log(r)-n*Math.log(2*Math.PI*f),...(g.cpe?[n]:[])];
+ const n=g.cpe ? .84 : 1,starts=[];
+ if(g.two){
+  const slow=peaks.find(p=>Math.max(p[0]/peak[0],peak[0]/p[0])>4);
+  const lf=points[0][0],hf=points.at(-1)[0],at=q=>lf*(hf/lf)**q;
+  function pair(f1,f2,fraction){
+   starts.push([Math.log(rs),...seed(span*fraction,f1,n),...seed(span*(1-fraction),f2,n)]);
+  }
+  if(slow)pair(Math.max(peak[0],slow[0]),Math.min(peak[0],slow[0]),.5);
+  pair(at(.72),at(.28),.5);pair(peak[0]*50,peak[0],.22);pair(peak[0],peak[0]/50,.78);
+  pair(peak[0]*3,peak[0]/3,.5);
+ }else if(g.w){
+  const w=Math.sqrt(2*Math.PI*points[0][0]);
+  const sigma=Math.max(-points[0][2]*w,span*w*.0001);
+  const arc=Math.max(peak[1]-min,span*.005)*2;
+  for(const [r,f,s] of [[arc,peak[0],sigma],[span,peak[0],sigma*.1],[span*.2,Math.sqrt(points[0][0]*points.at(-1)[0]),sigma]]){
+   starts.push([Math.log(rs),...seed(r,f,n),Math.log(s)]);
+  }
+ }else{
+  starts.push([Math.log(rs),...seed(span,peak[0],n)]);
+  starts.push([Math.log(rs*.5),...seed(span*1.5,peak[0],g.cpe ? .6 : 1)]);
+ }
+ return starts;
+}
+// Diagonal of the inverse information matrix, mapped back to physical units.
+function intervals(best,g,limits,unresolved){
+ const {matrix,norms}=normalEquations(best.jac,best.e),df=best.e.length-g.keys.length;
+ const bound=g.keys.filter((_,i)=>limits[i].some(limit=>Math.abs(best.theta[i]-limit)<1e-5));
+ const inverse=matrix.map((_,i)=>solve(matrix,matrix.map((__,j)=>i===j?1:0)));
+ const singular=inverse.some((row,i)=>!row||!finite(row[i])||row[i]<=0||row[i]>1e10);
+ const correlated=[];
+ if(!singular)for(let i=0;i<matrix.length;i++)for(let j=0;j<i;j++){
+  if(Math.abs(inverse[i][j])>.995*Math.sqrt(inverse[i][i]*inverse[j][j]))correlated.push(g.keys[j]+' / '+g.keys[i]);
+ }
+ const reason=!best.converged?'convergence':bound.length?'bounds':unresolved?'unresolved':singular?'singular':df<=0?'degrees':null;
+ const z=1.959964,t=z+(z**3+z)/(4*df)+(5*z**5+16*z**3+3*z)/(96*df*df);
+ const values=g.keys.map((name,i)=>{
+  const value=best.p[i],linear=name[0]==='n';
+  const half=reason?null:t*Math.sqrt(best.sse/df*inverse[i][i])/norms[i]*(linear?1:value);
+  return {name,value,unit:linear?'':name[0]==='C'?'F':name[0]==='Q'?'S·sⁿ':name==='sigma'?'Ω·s⁻¹ᐟ²':'Ω',
+   low:finite(half)?value-half:null,high:finite(half)?value+half:null};
+ });
+ return {values,bound,correlated,singular,reason,df};
+}
+// Independent Lin-KK screen. Real-valued QR on the stacked complex system.
+function leastSquares(columns,b){
+ const orth=[],tri=columns.map(()=>Array(columns.length).fill(0));
+ for(const [j,col] of columns.entries()){
+  const v=col.slice();
+  for(let pass=0;pass<2;pass++)for(let i=0;i<j;i++){
+   const projection=dot(orth[i],v);tri[i][j]+=projection;
+   for(let k=0;k<v.length;k++)v[k]-=projection*orth[i][k];
+  }
+  const norm=Math.sqrt(dot(v,v));if(!(norm>1e-10*Math.sqrt(dot(col,col))))return null;
+  tri[j][j]=norm;orth.push(v.map(x=>x/norm));
+ }
+ const result=orth.map(q=>dot(q,b));
+ for(let j=result.length-1;j>=0;j--){
+  for(let i=j+1;i<result.length;i++)result[j]-=tri[j][i]*result[i];
+  result[j]/=tri[j][j];
+ }
+ return result.every(finite)?result:null;
+}
+function linKK({points,floor}){
+ const low=points[0][0],high=points.at(-1)[0],span=Math.log10(high/low);
+ const unavailable=reason=>({status:'unavailable',reason,residuals:[]});
+ if(points.length<10||span<2-1e-10||span>12+1e-10)return unavailable('coverage');
+ const [_,x0,y0]=points[0];
+ if(points.every(([,x,y])=>Math.hypot(x-x0,y-y0)<Math.hypot(x0,y0)*1e-7))return unavailable('flat');
+ const size=Math.min(600,points.length);
+ const sample=Array.from({length:size},(_,i)=>points[Math.round(i*(points.length-1)/(size-1))]);
+ const weight=(x,y)=>1/Math.max(floor,Math.hypot(x,y));
+ const b=Float64Array.from(sample.flatMap(([,x,y])=>[x*weight(x,y),y*weight(x,y)]));
+ let best=null;
+ const maxOrder=Math.min(30,size-3,Math.ceil(span*6));
+ for(let m=4;m<=maxOrder;m+=m===maxOrder-1?1:2){
+  const freq=Array.from({length:m},(_,i)=>low*(high/low)**(i/(m-1)));
+  function basis(f){
+   // R∞, inductive, capacitive and signed Debye terms. Rescaled L and inverse C.
+   const row=[[1,0],[0,f/high],[0,-low/f]];
+   for(const fc of freq){const a=f/fc,d=1+a*a;row.push([1/d,-a/d]);}
+   return row;
+  }
+  const columns=Array.from({length:m+3},()=>new Float64Array(b.length));
+  sample.forEach(([f,x,y],i)=>{
+   const w=weight(x,y);
+   basis(f).forEach(([u,v],j)=>{columns[j][2*i]=w*u;columns[j][2*i+1]=w*v;});
+  });
+  const a=leastSquares(columns,b);if(!a)continue;
+  const amps=a.slice(3),pos=amps.reduce((s,v)=>s+Math.max(0,v),0),neg=amps.reduce((s,v)=>s+Math.max(0,-v),0);
+  const mu=pos>1e-10*Math.max(...a.map(Math.abs))?1-neg/pos:null;
+  let sum=0,max=0;
+  const residuals=points.map(([f,x,y])=>{
+   let re=-x,im=-y;
+   basis(f).forEach(([u,v],j)=>{re+=u*a[j];im+=v*a[j];});
+   const w=weight(x,y),d=Math.hypot(re,im)*w;
+   sum+=d*d;max=Math.max(max,d);return [f,re*w,im*w];
+  });
+  const rms=Math.sqrt(sum/points.length);if(!finite(rms))continue;
+  const ok=rms<=.02&&max<=.05&&mu!==null&&mu>=.5;
+  const candidate={status:ok?'consistent':'review',order:m,rms,max,mu,residuals,sampled:size};
+  if(ok)return candidate;
+  if(!best||rms<best.rms)best=candidate;
+ }
+ return best||unavailable('rank');
+}
+function fitEIS(data,p){
+ const window=selectEIS(data,p),{all,points,lo,hi,scale,floor}=window;
+ const weighting=p.weighting??'modulus';
+ if(!['modulus','uniform'].includes(weighting))fail('unit');
+ if(p.area!=null&&(!finite(p.area)||p.area<=0))fail('area');
+ const parameters={...p,frequencyUnit:p.frequencyUnit??'Hz',weighting,fmin:lo,fmax:hi};
+ const kk=p.kk===false&&p.model!=='kk'?null:linKK(window);
+ if(p.model==='kk')return {all,points,kk,parameters,weighting,fitted:[],warnings:[],converged:false};
+ const g=geometry(p.model);
+ const rows=frequencies(points,(x,y)=>weighting==='uniform'?scale:Math.max(floor,Math.hypot(x,y)));
+ const limits=g.keys.map(key=>key[0]==='n'?[.05,1]:/^[CQ]/.test(key)?[-45,5]:[-30,40]);
+ const starts=initialFits(points,g,scale);
+ let best;
+ for(const start of starts){
+  const trial=optimize(rows,g,limits,start);
+  // Round-off can invert the ranking of indistinguishable multistart solutions.
+  // Prefer a stationary solution in a numerical tie, retaining the actual convergence flag.
+  if(finite(trial.sse)){
+   const tied=best&&Math.abs(trial.sse-best.sse)<=1e-10*Math.max(trial.sse,best.sse);
+   if(!best||(tied&&trial.converged!==best.converged?trial.converged:trial.sse<best.sse))best=trial;
+  }
+  if(best?.converged&&best.sse/rows.length<1e-20)break;
+ }
+ if(!best)fail('range');
+ const branch=i=>{
+  const r=best.p[i],q=best.p[i+1],n=g.cpe?best.p[i+2]:1;
+  const tau=g.w?null:(r*q)**(1/n),fc=g.w?null:1/(2*Math.PI*tau),ceff=g.w?null:tau/r;
+  if(!g.w&&![tau,fc,ceff].every(v=>finite(v)&&v>0))fail('range');
+  return {r,q,n,tau,fc,ceff};
+ };
+ const branches=[branch(1)];
+ if(g.two){
+  branches.push(branch(1+g.width));
+  if(branches[0].tau>branches[1].tau){
+   branches.reverse();
+   // Keep Jacobian columns, estimates, and intervals in the same fast-to-slow order.
+   for(const key of ['p','theta','jac']){
+    const a=best[key];best[key]=[a[0],...a.slice(1+g.width),...a.slice(1,1+g.width)];
+   }
+  }
+ }
+ const unresolved=g.two&&(branches[1].tau/branches[0].tau<3||Math.min(...branches.map(b=>b.r))<.001*(branches[0].r+branches[1].r));
+ const ci=intervals(best,g,limits,unresolved);
+ let sx=0,sy=0,errX=0,errY=0,norm=0;
+ const fitted=points.map(([f,x,y],i)=>{
+  const dx=best.e[2*i]/rows[i].weight,dy=best.e[2*i+1]/rows[i].weight;
+  const d=Math.max(floor,Math.hypot(x,y));
+  sx+=x;sy+=y;errX+=dx*dx;errY+=dy*dy;norm+=(dx*dx+dy*dy)/(d*d);
+  return [f,x,y,x+dx,y+dy,100*dx/d,100*dy/d];
+ });
+ const n=points.length,total=points.reduce((s,[,x,y])=>s+(x-sx/n)**2+(y-sy/n)**2,0);
+ const rmse=Math.sqrt((errX+errY)/n),nrmse=Math.sqrt(norm/n),r2=1-(errX+errY)/total;
+ if(![rmse,nrmse,r2].every(finite))fail('range');
+ const warnings=[];
+ if(!best.converged)warnings.push('convergence');
+ if(ci.bound.length)warnings.push('bounds');
+ if(ci.singular||ci.correlated.length)warnings.push('singular');
+ if(ci.values.some(v=>v.low!==null&&v.low<=0))warnings.push('uncertain');
+ if(unresolved)warnings.push('unresolved');
+ if(!g.w&&branches.some(b=>b.fc<points[0][0]||b.fc>points.at(-1)[0]))warnings.push('peak');
  if(points.some(r=>r[2]>0))warnings.push('inductive');
- if(Math.sqrt(score/points.length)>.05)warnings.push('residual');
- const fitted=points.map(([f,re,im])=>{const z=impedance(f,...pars),mag=Math.hypot(re,im);return [f,re,im,...z,100*(z[0]-re)/mag,100*(z[1]-im)/mag];});
- return {all,points,fitted,rs:pars[0],r:pars[1],q:pars[2],n:pars[3],tau,fc,ceff:tau/pars[1],nrmse:Math.sqrt(score/points.length),converged,iterations,warnings,parameters:{...p,fmin:lo,fmax:hi},initialization:'Rs=min(Re Z), R=span(Re Z), Q from maximum -Im Z; n=0.85 for CPE',weighting:'sum((Re residual)^2+(Im residual)^2)/|Z_measured|^2'};
+ if(nrmse>.05)warnings.push('residual');
+ if(r2<.5)warnings.push('poor');
+ if(kk&&kk.status!=='consistent')warnings.push(kk.status==='review'?'kkReview':'kkUnavailable');
+ return {all,points,fitted,rs:best.p[0],...branches[0],branches,sigma:g.w?best.p.at(-1):null,
+  ci,kk,r2,rmse,rmseRe:Math.sqrt(errX/n),rmseIm:Math.sqrt(errY/n),nrmse,
+  converged:best.converged,iterations:best.iterations,warnings,parameters,weighting,
+  initialization:'Bounded multi-start LM from Re Z span, peaks and frequency range',floor};
 }
 function logFit(points,lo,hi,optional=false){
  if(lo===null&&hi===null&&optional)return null;
@@ -131,6 +393,6 @@ function analyzeSCLC(data,p){
  if([mu,nt].some(v=>v!==null&&(!finite(v)||v<=0)))fail('range');
  return {...prepared,ohmic,trap,high,coefficient,mu,nt,tfl,tflSource,warnings,parameters:{...p},model:'classical apparent estimates; dark single-carrier, ohmic injection, negligible ionic redistribution, uniform epsilon and thickness, trap-free quadratic mobility window'};
 }
-const api={EPS0,QE,parseEIS,normalizeEIS,impedance,fitEIS,logFit,prepareSCLC,analyzeSCLC};
+const api={EPS0,QE,parseEIS,normalizeEIS,impedance,circuits,selectEIS,fitEIS,logFit,prepareSCLC,analyzeSCLC};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.ElectricalModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

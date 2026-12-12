@@ -19,6 +19,7 @@
 
   const t = (key, values = {}) => ((PhaseStrings[key] ?? PhaseExtraStrings[key])?.[langs.indexOf(lang)] || key)
     .replace(/\{(\w+)\}/g, (_, field) => String(values[field] ?? ""));
+  const trRef = value => window.phaseReferenceText(value, lang);
   const unit = () => mode === "xrd" ? "°" : "cm⁻¹";
   const current = () => states[mode];
   const basic = () => basicModes.includes(mode);
@@ -144,7 +145,7 @@
     const conditions = node("details", null, "phase-provenance-details");
     conditions.append(node("summary", t("sampleConditions")));
     if (source.type === "band") {
-      conditions.append(node("p", source.ref === "ftir-47" ? t("harisConditions") : source.group.model, "phase-note"));
+      conditions.append(node("p", source.ref === "ftir-47" ? t("harisConditions") : trRef(source.group.model), "phase-note"));
       const positions = source.peaks.map(row => row[2]).sort((a, b) => a - b).map(x => fmt(x, 2)).join(" · ");
       conditions.append(node("p", t("publishedPositions", {positions}), "phase-note"));
       if (source.intervals.length) {
@@ -155,8 +156,8 @@
       if (source.caveat) conditions.append(node("p", t(source.caveat), "phase-note"));
     } else {
       const g = source.group;
-      conditions.append(node("p", [g.model, g.spaceGroup, g.temperature ? g.temperature + " K" : ""].filter(Boolean).join(" · "), "phase-note"));
-      if (g.note) conditions.append(node("p", g.note, "phase-note"));
+      conditions.append(node("p", [trRef(g.model), g.spaceGroup, g.temperature ? g.temperature + " K" : ""].filter(Boolean).join(" · "), "phase-note"));
+      if (g.note) conditions.append(node("p", trRef(g.note), "phase-note"));
     }
     if (source.type === "band") {
       conditions.append(node("p", t(source.strong ? "sourceShape" : "sourceBandFlat"), "phase-note"));
@@ -211,8 +212,19 @@
     }));
   }
 
+  function updateExport(state) {
+    const pending = state.loadingSample === state.requests.sample;
+    const failed = !!state.lastImport?.error;
+    el("export").disabled = pending || failed || !state.result?.peaks.length;
+    el("import-warning").hidden = !pending && !(failed && state.sample);
+    el("export-status").textContent = pending ? t("readingSample") :
+      failed && state.sample ? t("importBlocked", {sample: datasetName()}) : "";
+    el("keep-previous").hidden = pending || !failed || !state.sample;
+  }
+
   function renderMessages() {
     const state = current();
+    updateExport(state);
     for (const [id, value] of [["import-status", state.lastImport], ["settings-status", state.lastSettings]]) {
       setMessage(id, value?.key, value?.error, value?.args);
     }
@@ -322,7 +334,6 @@
     el("blank-legend").hidden = !sample || !blank;
     el("blank-legend").querySelector("[data-t]").textContent = t(blank?.simulated ? "blankDemoCurve" : "blankCurve");
     el("peaks-jump").hidden = !sample;
-    el("export").disabled = !result?.peaks.length;
     const hint = sample?.ordinateHint;
     renderUnitHints(el("unit-hints"), mode === "ftir" && hint && hint !== settings.ordinate ? [{
       label: t(hint),
@@ -392,20 +403,20 @@
     "官能团经验区间": ["官能团区间", "Functional-group range", "Bereich funktioneller Gruppen"],
     "实测峰·作者归属": ["实测峰，作者归属", "Measured and assigned by authors", "Gemessen und von Autoren zugeordnet"]
   };
-  const typeText = group => types[group.kind]?.[langs.indexOf(lang)] || group.kind;
+  const typeText = group => types[group.kind]?.[langs.indexOf(lang)] || trRef(group.kind);
   function choice(candidate) {
     const {group} = candidate;
     const button = node("button", null, "phase-choice");
     button.type = "button";
     button.dataset.reference = group.id;
     button.setAttribute("aria-pressed", String(current().referenceID === group.id));
-    const meta = mode === "xrd" ? [group.model, group.spaceGroup, typeText(group)].filter(Boolean) :
+    const meta = mode === "xrd" ? [trRef(group.model), group.spaceGroup, typeText(group)].filter(Boolean) :
       [group.laser ? t("refExcitation", {value: group.laser}) : "", typeText(group)].filter(Boolean);
     if (candidate.supporting.length < 2) meta.push(t("singlePeak"));
     if (candidate.strongestMissing) meta.push(t("strongestMissing"));
-    button.append(node("strong", group.name), node("span", candidate.supporting.length + " / " + candidate.inRange.length,
+    button.append(node("strong", trRef(group.name)), node("span", candidate.supporting.length + " / " + candidate.inRange.length,
       "phase-ratio"), node("small", meta.join(" · ")));
-    button.setAttribute("aria-label", group.name + " · " + supportText(candidate) + " · " + meta.join(" · "));
+    button.setAttribute("aria-label", trRef(group.name) + " · " + supportText(candidate) + " · " + meta.join(" · "));
     button.addEventListener("click", event => pickCandidate(candidate, event.detail === 0));
     return button;
   }
@@ -422,7 +433,7 @@
     el("library-info").textContent = t("libraryInfo", {n: groupCount});
     const search = normalized(state.search);
     const matches = (state.result?.candidates || []).filter(({group}) =>
-      !search || normalized([group.name, group.model, group.category, group.substrate || "", group.id].join(" ")).includes(search));
+      !search || normalized([group.name, group.model, group.category, trRef(group.name), trRef(group.model), trRef(group.category), group.substrate || "", group.id].join(" ")).includes(search));
     const sourceId = state.sample?.source?.group?.id;
     if (sourceId) matches.sort((a,b) => Number(b.group.id === sourceId) - Number(a.group.id === sourceId));
     const keep = state.expanded ? 30 : 4;
@@ -457,9 +468,9 @@
     if (!candidate) return;
     const {group, hits} = candidate;
     const masked = hits.length - candidate.supporting.length;
-    panel.append(node("h3", group.name));
+    panel.append(node("h3", trRef(group.name)));
     const context = [
-      group.model, group.spaceGroup, group.temperature ? group.temperature + " K" : "",
+      trRef(group.model), group.spaceGroup, group.temperature ? group.temperature + " K" : "",
       typeText(group), group.laser ? t("refExcitation", {value: group.laser}) : ""
     ].filter(Boolean);
     panel.append(node("p", context.join(" · "), "phase-note"));
@@ -474,8 +485,8 @@
     if (givenLaser && Number.isFinite(refLaser) && refLaser > 0 && Math.abs(Number(givenLaser) - refLaser) > 1) {
       panel.append(node("p", t("laserDifferent"), "phase-note"));
     }
-    if (group.source || group.location) panel.append(node("p", [group.source, group.location].filter(Boolean).join(" · "), "phase-note"));
-    if (group.note) panel.append(node("p", group.note, "phase-note"));
+    if (group.source || group.location) panel.append(node("p", [group.source, group.location].filter(Boolean).map(trRef).join(" · "), "phase-note"));
+    if (group.note) panel.append(node("p", trRef(group.note), "phase-note"));
     if (group.url) {
       const link = node("a", t("source"), "phase-source-link");
       link.href = group.url;
@@ -498,7 +509,7 @@
       const row = body.insertRow();
       row.append(node("td", fmt(hit.peak.x)), node("td", bandPosition(hit.line)),
         node("td", fmt(hit.centerOffset ?? hit.distance)));
-      const context = mode === "xrd" ? hit.line.label : [hit.line.label, hit.line.location, hit.line.note].filter(Boolean).join(" · ");
+      const context = mode === "xrd" ? hit.line.label : [hit.line.label, hit.line.location, hit.line.note].filter(Boolean).map(trRef).join(" · ");
       row.append(node("td", context || "—"));
     }
     region.append(table);
@@ -552,7 +563,7 @@
       detail.append(node("summary", status(peak)));
       const labels = node("div", null, "phase-ref-items");
       for (const entry of peak.references) {
-        const parts = [entry.name, mode === "xrd" ? entry.group.model : "", bandPosition(entry.hit.line) + " " + unit()];
+        const parts = [trRef(entry.name), mode === "xrd" ? trRef(entry.group.model) : "", bandPosition(entry.hit.line) + " " + unit()];
         const button = node("button", parts.filter(Boolean).join(" · "), "phase-link-button");
         button.type = "button";
         button.addEventListener("click", () => {
@@ -597,7 +608,7 @@
 
     const reference = selectedReference();
     el("ref-legend").hidden = !reference;
-    el("ref-label").textContent = reference ? t("refLabel") + " · " + reference.group.name : "";
+    el("ref-label").textContent = reference ? t("refLabel") + " · " + trRef(reference.group.name) : "";
     PhasePlot.draw({
       points: view?.points ?? sample?.points ?? null, blank: state.blank?.points ?? null,
       peaks: state.result?.peaks ?? [], markers: state.markers, focusPeak: state.focusPeak, reference,
@@ -609,7 +620,7 @@
 
   function render() {
     if (!basic()) {
-      PhaseExtras.show(mode, {t, locale: locale(), openCsv: showCsv, preset:selected, exampleName, renderProvenance, renderUnitHints});
+      PhaseExtras.show(mode, {t, trRef, typeText, locale: locale(), openCsv: showCsv, preset:selected, exampleName, renderProvenance, renderUnitHints});
       return;
     }
     if (refreshDemo(current(), mode)) {
@@ -659,12 +670,18 @@
   async function loadFile(file, target) {
     const activeMode = mode, state = current();
     const request = ++state.requests[target];
+    if (target === "sample") { state.loadingSample = request; updateExport(state); }
     try {
       const text = await model.readFile(file);
       if (request !== state.requests[target] || state !== states[activeMode]) return;
       installData(model.parse(text, activeMode), target, file.name, activeMode, state);
     } catch (error) {
       if (request === state.requests[target] && state === states[activeMode]) inputError(state, target, error);
+    } finally {
+      if (target === "sample" && state.loadingSample === request) {
+        state.loadingSample = null;
+        if (mode === activeMode && state === current()) updateExport(state);
+      }
     }
   }
 
@@ -716,6 +733,7 @@
   }
 
   function exportPeaks() {
+    if (el("export").disabled) return;
     const state = current();
     const header = [
       "technique", "data_source", "sample", "x", "x_unit", "y_raw", "y_type", "d_A",
@@ -899,6 +917,13 @@
       heading.scrollIntoView({block: "start"});
     });
   }
+  el("keep-previous").addEventListener("click", () => {
+    const state = current();
+    if (!state.sample || !state.lastImport?.error || state.loadingSample === state.requests.sample) return;
+    state.lastImport = null;
+    renderMessages();
+    el(el("export").disabled ? "file" : "export").focus();
+  });
   el("export").addEventListener("click", exportPeaks);
   el("copy").addEventListener("click", async () => {
     const text = el("csv-text");

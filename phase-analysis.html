@@ -6,20 +6,22 @@
   <meta name="description" content="在浏览器中分析衍射、光谱和热分析数据，查看曲线与候选参考。">
   <meta name="color-scheme" content="light dark">
   <title>物相与光谱分析 · Weiwei Zuo</title>
+  <link rel="canonical" href="https://muheilheim.github.io/weezuo/phase-analysis.html">
   <link rel="icon" href="./assets/weiwei-zuo-icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=1eff3cc10d7e">
+  <link rel="stylesheet" href="./styles.css?v=66dceb03c34e">
   <link rel="stylesheet" href="./phase-analysis.css?v=1f2912019262">
   <script defer src="./phase-reference.js?v=7ed87ef5cb53"></script>
-  <script defer src="./phase-model.js?v=bd01e7e82e32"></script>
+  <script defer src="./phase-model.js?v=cc16bb16780e"></script>
   <script defer src="./phase-samples.js?v=dbea7b199be9"></script>
-  <script defer src="./phase-strings.js?v=2d1be20c56e6"></script>
+  <script defer src="./phase-strings.js?v=fe32c2380a57"></script>
   <script defer src="./phase-sample-strings.js?v=f8cb7813022d"></script>
   <script defer src="./phase-plot.js?v=cd41bdac4d55"></script>
   <link rel="stylesheet" href="./phase-extra.css?v=047f3268403c">
   <script defer src="./phase-extra-model.js?v=692084c06885"></script>
   <script defer src="./phase-extra-strings.js?v=bbef11fb4a0f"></script>
-  <script defer src="./phase-extra.js?v=c457a948d265"></script>
-  <script defer src="./phase-analysis.js?v=de5d9d403f6e"></script>
+  <script defer src="./phase-reference-i18n.js?v=82043f3fe852"></script>
+  <script defer src="./phase-extra.js?v=f9dbb7242c50"></script>
+  <script defer src="./phase-analysis.js?v=cb560a317d44"></script>
   <link rel="stylesheet" href="./workspace-header.css?v=c8a4577a8043">
 </head>
 <body class="phase-page">
@@ -163,6 +165,10 @@
               <button id="phase-peaks-jump" class="phase-link-button" type="button" data-phase-jump="phase-peak-title" data-t="viewPeaks">查看峰表 ↓</button>
               <button id="phase-export" class="phase-button" type="button" disabled data-t="export">导出峰表 ↓</button>
             </div>
+          </div>
+          <div id="phase-import-warning" class="phase-provenance" hidden>
+            <p id="phase-export-status" class="phase-message" role="status" data-error="true"></p>
+            <button type="button" class="phase-button" id="phase-keep-previous" data-t="keepPrevious">继续使用上次结果</button>
           </div>
           <p id="phase-plot-ordinate-status" class="phase-message" role="status" data-error="true" data-for="ftir" hidden></p>
           <div id="phase-chart-source" class="phase-provenance"></div>

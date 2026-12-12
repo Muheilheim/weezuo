@@ -224,12 +224,12 @@ for(const [host,target,label] of [
  ['pl-voltage-calculator','pl-bandgap',T('Go to PL emission peak ↓','Zum PL-Emissionspeak ↓','前往发射峰与带隙参考 ↓')]
 ]){
  const link=document.createElement('a');link.href='#'+target;link.className='rl-action bg-jump';link.textContent=label;link.setAttribute('data-literal','');
- link.addEventListener('click',event=>{event.preventDefault();history.replaceState(null,'','#'+target);openAnalysisAnchor();});
+ link.addEventListener('click',event=>{event.preventDefault();history.replaceState(null,'','#'+target);window.dispatchEvent(new Event("pv-route-change"));openAnalysisAnchor();});
  $(host).querySelector('.rl-controls h3').insertAdjacentElement('afterend',link);
 }
 function openAnalysisAnchor(){
  const fragment=location.hash,route=analysisRoutes[fragment.slice(1)];if(!route)return;
- $(route[0]).click();history.replaceState(null,'',fragment);
+ $(route[0]).click();history.replaceState(null,'',fragment);window.dispatchEvent(new Event("pv-route-change"));
  const target=$(route[1]);target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({behavior:'instant',block:'start'});
 }
 window.addEventListener('hashchange',openAnalysisAnchor);

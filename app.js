@@ -111,6 +111,7 @@
       $("#metric-h-index").textContent = values.hIndex.toLocaleString("en-US");
       $("#metric-i10-index").textContent = values.i10Index.toLocaleString("en-US");
       $("#metrics-period-label").textContent = metricPeriod === "all" ? "All time" : "Since " + metrics.recentSince;
+      $("#metric-citations").nextElementSibling.textContent = $("#metrics-period-label").textContent;
       const checked = $("#metrics-checked");
       checked.dateTime = metrics.checkedAt;
       checked.textContent = new Intl.DateTimeFormat("en-GB", {day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(metrics.checkedAt));
@@ -273,8 +274,8 @@
   document.querySelectorAll("[data-scope]").forEach(button => button.addEventListener("click", () => {
     setPublicationScope(button.dataset.scope);
   }));
-  search.addEventListener("input", () => { scope = "all"; visibleCount = pageSize; render(); });
-  yearFilter.addEventListener("change", () => { scope = "all"; visibleCount = pageSize; render(); });
+  search.addEventListener("input", () => { visibleCount = pageSize; render(); });
+  yearFilter.addEventListener("change", () => { visibleCount = pageSize; render(); });
   $("#clear-search").addEventListener("click", () => { search.value = ""; visibleCount = pageSize; render(); search.focus(); });
   $("#load-more").addEventListener("click", () => {
     const oldCount = list.children.length;

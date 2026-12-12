@@ -86,9 +86,11 @@ if(root){
   for(const [name,fit]of [['Rs',r.rs],['Rsh',r.rsh]]){const row=document.createElement('tr');for(const text of [name,fit.lo===null?'—':fmt(fit.lo)+' … '+fmt(fit.hi),fit.count,fmt(fit.r2)]){const td=document.createElement('td');td.textContent=text;row.append(td);}$('jv-fits').append(row);}
   window.dispatchEvent(new Event('bandgap:jv'));
  }
- function unit(){ $('jv-area').disabled=['mAcm2','Acm2'].includes($('jv-unit').value); }
+ let batchNeedsArea=false;
+ function unit(){ $('jv-area').disabled=!batchNeedsArea&&['mAcm2','Acm2'].includes($('jv-unit').value); }
  function metadata(data){if(data.voltageUnit)$('jv-vunit').value=data.voltageUnit;if(data.currentUnit)$('jv-unit').value=data.currentUnit;unit();}
- function calculate(){clear();let data;try{data=M.parseJV($('jv-data').value);results=M.analyzeJV(data,{voltageUnit:$('jv-vunit').value,currentUnit:$('jv-unit').value,area:Number($('jv-area').value),pin:$('jv-pin').value.trim()?Number($('jv-pin').value):NaN,fitPercent:$('jv-window').value.trim()?Number($('jv-window').value):NaN});for(const [i,r]of results.entries()){const option=document.createElement('option');option.value=i;option.textContent=direction(r);$('jv-scan').append(option);}$('jv-scan').disabled=results.length===1;$('jv-export').disabled=false;$('jv-compare').disabled=!window.ResistanceLab;$('jv-message').textContent=T('Scans extracted: ','Bestimmte Scans: ','已提取扫描数：')+results.length;show();}catch(e){clear(errorText(e));if(data){
+ function settings(){return {voltageUnit:$('jv-vunit').value,currentUnit:$('jv-unit').value,area:Number($('jv-area').value),pin:$('jv-pin').value.trim()?Number($('jv-pin').value):NaN,fitPercent:$('jv-window').value.trim()?Number($('jv-window').value):NaN};}
+ function calculate(){clear();let data;try{data=M.parseJV($('jv-data').value);results=M.analyzeJV(data,settings());for(const [i,r]of results.entries()){const option=document.createElement('option');option.value=i;option.textContent=direction(r);$('jv-scan').append(option);}$('jv-scan').disabled=results.length===1;$('jv-export').disabled=false;$('jv-compare').disabled=!window.ResistanceLab;$('jv-message').textContent=T('Scans extracted: ','Bestimmte Scans: ','已提取扫描数：')+results.length;show();}catch(e){clear(errorText(e));if(data){
    const voltageUnit=data.voltageUnit||$('jv-vunit').value,currentUnit=data.currentUnit||$('jv-unit').value;
    if(plot($('jv-chart'),data.points,T('Voltage','Spannung','电压')+' ('+voltageUnit+')',units.find(([value])=>value===currentUnit)[1]))$('jv-context').textContent=T('Input preview: ','Eingabevorschau: ','原始数据预览：')+data.points.length+T(' points. Original values and polarity; parameters unavailable. Confirm units for headerless data.',' Punkte. Originalwerte und Vorzeichen; keine Parameter bestimmt. Einheiten bei Daten ohne Kopfzeile prüfen.',' 个点。保留原始数值与正负号，尚未提取参数；无表头时请确认输入单位。');
   }}}
@@ -102,8 +104,22 @@ if(root){
  $('jv-choose').addEventListener('click',()=>$('jv-file').click());
  $('jv-data').addEventListener('input',()=>{fileVersion++;$('jv-file').value='';source=T('Pasted J–V data','Eingefügte J–V-Daten','粘贴的 J–V 数据');$('jv-source').textContent=source;clear();try{metadata(M.parseJV($('jv-data').value));}catch{}});
  for(const id of ['jv-vunit','jv-unit','jv-area','jv-pin','jv-window'])for(const event of ['input','change'])$(id).addEventListener(event,()=>{unit();clear();});
+ const batch=window.MeasurementBatch?.attach('jv',{
+  requireArea:required=>{batchNeedsArea=required;unit();},
+  parse:M.parseJV,settings:()=>({...settings(),temperature:readTemperature()}),analyze:M.analyzeJV,describe:errorText,warning,
+  load({name,text,p},scan){
+   fileVersion++;source=name;$('jv-source').textContent=name;$('jv-data').value=text;
+   metadata(p);calculate();
+   if(results?.[scan-1]){$('jv-scan').value=scan-1;show();}
+  }
+ });
  $('jv-file').addEventListener('change',async()=>{
-  const file=$('jv-file').files[0],version=++fileVersion;if(!file)return;clear(messages.loading);source=file.name;$('jv-source').textContent=source;
+  const files=$('jv-file').files;
+  if(files.length&&batch)batch.clear();
+  if(files.length>1&&batch){fileVersion++;clear();source='';$('jv-data').value='';
+   $('jv-source').textContent=T('Batch','Stapel','批次')+' · '+files.length;return batch.queue(files);
+  }
+  const file=$('jv-file').files[0],version=++fileVersion;if(!file)return;$('jv-data').value='';clear(messages.loading);source=file.name;$('jv-source').textContent=source;
   try{if(file.size>2000000)throw Error('size');if(!/\.(csv|tsv|txt)$/i.test(file.name))throw Error('format');const text=await file.text();if(version!==fileVersion)return;const parsed=M.parseJV(text);$('jv-data').value=text;metadata(parsed);calculate();}
   catch(e){if(version===fileVersion){$('jv-data').value='';clear(errorText(e));}}
  });

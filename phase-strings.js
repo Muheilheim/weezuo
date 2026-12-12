@@ -1,5 +1,9 @@
 /* Interface strings in the same three languages as the homepage. */
 window.PhaseStrings = {
+  xrdAxisConflict: ["表头标明 q 或晶面间距。此处需要 2θ（°）。q 数据请在“薄膜 / 原位”中选择相应横轴。", "The header indicates q or d-spacing. This input requires 2θ in degrees. For q, select the matching axis under Thin films / in situ.", "Der Spaltenkopf weist auf q oder den Netzebenenabstand hin. Hier wird 2θ in Grad benötigt. Für q die passende Achse unter Dünnschicht / In situ wählen."],
+  importBlocked: ["导入失败，图中仍为「{sample}」。已暂停导出。请重新导入或确认继续使用上次结果。", "Import failed. The plot still shows “{sample}”. Import again or confirm the previous result to enable export.", "Import fehlgeschlagen. Die Grafik zeigt weiterhin „{sample}“. Für den Export erneut importieren oder das bisherige Ergebnis bestätigen."],
+  keepPrevious: ["继续使用上次结果", "Use previous result", "Bisheriges Ergebnis verwenden"],
+  readingSample: ["正在读取新样品，暂时无法导出。", "Reading the new sample. Export is paused.", "Die neue Probe wird eingelesen. Der Export ist ausgesetzt."],
   skip: ["跳转到分析区", "Skip to analysis", "Zur Analyse springen"],
   navigation: ["科研工具导航", "Research tools", "Forschungswerkzeuge"],
   language: ["语言", "Language", "Sprache"],

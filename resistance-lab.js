@@ -127,7 +127,10 @@
     for(const kind of ['eis','sclc']){
       const e=electricalSnapshots[kind];$('#rl-electrical-'+kind).hidden=!e;const table=$('#rl-'+kind+'-table');table.replaceChildren();if(!e)continue;
       $('#rl-'+kind+'-source').textContent=e.source+' · '+T('Sample: ','Probe: ','样品：')+(e.sampleId||T('not specified','nicht angegeben','未填写'))+' · '+(e.conditions||T('conditions not specified','Bedingungen nicht angegeben','未填写测量条件'));
-      const values=kind==='eis'?[['Rs (Ω)',e.rs],['Rs·A (Ω·cm²)',e.area?e.rs*e.area:null],['Rbranch (Ω)',e.r],['τ (s)',e.tau],['Ceff (F)',e.ceff],['n',e.n],['A (cm²)',e.area]]:[['Nt,app (cm⁻³)',e.nt],['μapp (cm² V⁻¹ s⁻¹)',e.mu],['V₂ (Veff)',e.tfl],['L (nm)',e.thickness],['εr',e.epsilon],['log slope',e.slope],['R²',e.r2]];
+      if(kind==='eis')$('#rl-eis-source').textContent+=' · '+(window.ElectricalModel?.circuits[e.model]||e.model)+' · '+e.fmin+'–'+e.fmax+' Hz'+(e.kk?' · Lin-KK '+({consistent:T('consistent','konsistent','符合阈值'),review:T('review','prüfen','需复核'),unavailable:T('unavailable','nicht verfügbar','无法判断')}[e.kk]||e.kk):'');
+      const values=kind==='eis'?[['Rs (Ω)',e.rs],['Rs·A (Ω·cm²)',e.area?e.rs*e.area:null],
+       ...e.branches.flatMap((b,i)=>[['R'+(i+1)+' (Ω)',b.r],...(e.sigma==null?[['τ'+(i+1)+' (s)',b.tau],['Ceff,'+(i+1)+' (F)',b.ceff]]:[]),['n'+(i+1),b.n]]),
+       ...(e.sigma!=null?[['σ (Ω·s⁻¹ᐟ²)',e.sigma]]:[]),['R²',e.r2],['NRMSE (%)',100*e.nrmse],['A (cm²)',e.area]]:[['Nt,app (cm⁻³)',e.nt],['μapp (cm² V⁻¹ s⁻¹)',e.mu],['V₂ (Veff)',e.tfl],['L (nm)',e.thickness],['εr',e.epsilon],['log slope',e.slope],['R²',e.r2]];
       for(const [key,value]of values){const row=document.createElement('tr'),label=document.createElement('th'),cell=document.createElement('td');label.scope='row';label.textContent=key;cell.textContent=Number.isFinite(value)?deviceFmt(value):'—';row.append(label,cell);table.append(row);}
     }
     const e=electricalSnapshots.eis,rs=e?.rs*e?.area;$('#rl-use-eis').hidden=!e;$('#rl-use-eis').disabled=!valid||!e?.converged||e.warnings.length>0||!Number.isFinite(e.area)||e.area<SolarResistance.areaLimits[0]||e.area>SolarResistance.areaLimits[1]||!Number.isFinite(rs)||rs<SolarResistance.limits.rs[0]||rs>SolarResistance.limits.rs[1];
@@ -223,8 +226,14 @@
     const rows=kind==='eis'?r.all:r.points,width=kind==='eis'?3:2;if(!Array.isArray(rows)||rows.length<5||rows.length>(kind==='eis'?5000:20000)||rows.some(a=>!Array.isArray(a)||a.length!==width||!a.every(Number.isFinite)))return false;
     const base={source,sampleId:p.sampleId,conditions:p.conditions,area:p.area,points:rows.map(a=>[...a]),applied:null};let next;
     if(kind==='eis'){
-      if(![r.rs,r.r,r.q,r.n,r.tau,r.ceff].every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(r.nrmse)||r.nrmse<0||!Array.isArray(r.warnings)||r.warnings.some(v=>typeof v!=='string'))return false;
-      next={...base,rs:r.rs,r:r.r,q:r.q,n:r.n,tau:r.tau,ceff:r.ceff,nrmse:r.nrmse,converged:r.converged===true,warnings:[...r.warnings],model:p.model,fmin:p.fmin,fmax:p.fmax};
+      const positive=v=>Number.isFinite(v)&&v>0;
+      const branches=r.branches||[r],diffusion=['wrc','wcpe'].includes(p.model);
+      if(!positive(r.rs)||!Number.isFinite(r.nrmse)||r.nrmse<0||!Array.isArray(r.warnings)||r.warnings.some(v=>typeof v!=='string'))return false;
+      if(!Array.isArray(branches)||branches.length!==(['rc2','cpe2'].includes(p.model)?2:1)||diffusion&&!positive(r.sigma))return false;
+      if(branches.some(b=>!b||![b.r,b.q,b.n].every(positive)||!diffusion&&![b.tau,b.ceff].every(positive)))return false;
+      next={...base,rs:r.rs,r:r.r,q:r.q,n:r.n,tau:r.tau,ceff:r.ceff,nrmse:r.nrmse,r2:r.r2,kk:r.kk?.status,
+        branches:branches.map(({r,q,n,tau,ceff})=>({r,q,n,tau,ceff})),sigma:r.sigma,weighting:r.weighting,
+        converged:r.converged===true,warnings:[...r.warnings],model:p.model,fmin:p.fmin,fmax:p.fmax};
     }else{
       if([r.nt,r.mu,r.tfl].some(v=>v!==null&&(!Number.isFinite(v)||v<=0))||![p.thickness,p.epsilon,r.high?.slope,r.high?.r2].every(Number.isFinite))return false;
       next={...base,nt:r.nt,mu:r.mu,tfl:r.tfl,thickness:p.thickness,epsilon:p.epsilon,slope:r.high.slope,r2:r.high.r2,scan:p.scan+1,tflSource:r.tflSource};

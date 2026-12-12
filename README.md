@@ -14,7 +14,7 @@ Bandgap analysis reuses the existing EQE and PL imports and adds UV–Vis–NIR 
 
 The PL tab also provides PLQY-derived internal-voltage pseudo J-V: a single calibrated PLQY point with an assumed constant recombination ideality factor, or reconstruction from intensity-dependent PLQY. It reports iVoc, JG-normalized pFF, maximum power and pseudo-efficiency with labelled curves, measured-range coverage, synthetic reference data and CSV export. The method requires steady-state open-circuit measurements, consistent temperature/optics and an independently supplied radiative saturation current. A single PLQY point alone does not determine the curve shape; pseudo-efficiency is a model-derived quantity. Explicit CSV units are checked and unsupported or conflicting units are rejected.
 
-EIS provides Nyquist/Bode plots, complex residuals and one-arc Rs + (R || C/CPE) fitting. SCLC provides selected-scan log-log fits, an upper-transition V2 and classical apparent trap-density/mobility estimates with explicit units and assumptions. Both accept text-file imports and export settings, data and results as CSV. EIS/SCLC snapshots can be compared in module03. EIS Rs may initialize only series resistance after measured-area conversion and explicit selection. SCLC/PL/TRPL comparisons require user-matched sample IDs and retain independent calibration and fitting.
+EIS provides Nyquist and Bode plots, six equivalent circuits, complex residuals, local parameter intervals and an independent Lin-KK consistency screen. SCLC provides selected-scan log-log fits, an upper-transition V2 and classical apparent trap-density/mobility estimates with explicit units and assumptions. Both accept text-file imports and export settings, data and results as CSV. EIS/SCLC snapshots can be compared in module03. EIS Rs may initialize only series resistance after measured-area conversion and explicit selection. SCLC/PL/TRPL comparisons require user-matched sample IDs and retain independent calibration and fitting.
 
 Module06 provides separate illuminated and single-temperature dark J-V modes. Dark analysis preserves measured signs and individual scans and reports bias-dependent J/I, rectification and resolution-limited bounds, local differential quantities, apparent n/J0, current-criterion voltages, log slopes and scan differences. Optional thickness enables nominal-field screening coordinates, without automatic barrier or mechanism identification. Qualified Rdiff0/Rsh and n/T may initialize module03 only through explicit actions; illuminated references remain independent of dark J0. Same-ID dark/EIS/SCLC/PL/TRPL comparisons retain source and conditions. A selected dark scan can load into SCLC, requiring an appropriate single-carrier device and material/window inputs before fitting. Data and quality metadata can be exported as CSV.
 
@@ -23,6 +23,30 @@ The standalone drawing.html structure studio provides ideal cubic, corner-sharin
 Crystal presets distinguish species using illustrative colors and visual sizes, not measured radii. Mixed compositions provide editable A-site Cs/Rb/K/MA/FA, B-site Pb/Sn/Ge and X-site I/Br/Cl fractions, each site summing to one without automatic normalization. Average-occupancy color sectors preserve the entered fractions; an optional discrete periodic supercell reports its realized finite-cell fractions and approximate schematic ordering. Unapplied or invalid crystal fractions block crystal export while the independent device mode remains available. The Cs0.05MA0.05FA0.9 example leaves I/Cl fractions unspecified for user input. No phase, lattice relaxation or stability prediction is made.
 
 The website uses static HTML, CSS, and JavaScript with no frontend framework or external tracking script. German and Chinese static pages are generated from index.html with node qa/generate-language-pages.mjs; dynamic interface translations are in i18n.js. Publication titles and citation data retain their original wording. All website assets are stored in this repository. GitHub Pages can publish from the main branch and repository root. The .nojekyll file disables Jekyll processing.
+
+## Electrical analysis and batch comparison
+
+Choose multiple CSV, TSV or TXT files in illuminated J–V, dark J–V, EIS or SCLC. The browser checks the files locally and lists input units and point counts. Check the experiment settings before selecting **Analyze batch**. Explicit headers supply each file's units. Files without units keep the fallback units from when the batch was selected. Editing a unit control changes that fallback. Opening another file leaves it unchanged. Group only measurements that share the other settings. The limit is 100 files, 2 MB per file and 40 MB in total.
+
+Each J–V scan has its own row. SCLC uses the selected scan. The first successful file opens below the table. Select another row for detailed curves or export the whole summary as CSV, including warnings, failed files and settings. The batch exists only in this tab. Changing analysis settings clears previous batch results. Model transfers still require explicit user actions.
+
+### Impedance spectroscopy
+
+[Open the synthetic two-branch example](zh.html?eis-demo=cpe2#eis-analysis). The normal EIS entry starts empty. Single RC and Lin-KK examples use an ideal RC spectrum. The other examples include deterministic modulation of up to 0.3% on each component to make residuals visible.
+
+Input columns are frequency (Hz or kHz), real impedance and signed or negated imaginary impedance (Ω or kΩ). Use 8–5,000 distinct positive frequencies. Enter both frequency bounds in Hz. Either bound may be blank. Measurements outside the inclusive fit window remain visible and are retained in the detailed CSV.
+
+The browser implementation follows the circuit conventions in the [ElectroChem EIS guide](https://github.com/Sunnnnch/electro_data_process_tool/blob/main/docs/eis_fitting.md). Each family supports an ideal capacitor or a constant-phase element with admittance Q(jω)ⁿ.
+
+| Family | Topology | Interpretation |
+| --- | --- | --- |
+| Single branch | Rs + (R ∥ Y) | τ = (RQ)^(1/n), Ceff = τ/R. For ideal C use n = 1 and Q = C. |
+| Diffusion | Rs + ((R + W) ∥ Y) | Semi-infinite W = σ(1−j)/√ω. This branch has no single relaxation time. |
+| Two branches | Rs + (R₁ ∥ Y₁) + (R₂ ∥ Y₂) | Ordered by increasing τ. Branch labels indicate order only. |
+
+The bounded multistart Levenberg–Marquardt solver uses analytic complex derivatives. Uniform weighting treats the real and imaginary residuals equally across frequencies. Modulus weighting divides both components by d = max(|Z|, 10⁻⁶ median |Z|, 10⁻¹² Ω). Plots and exported residual fractions use **calculated minus input** divided by d, preserving the existing homepage sign convention. Complex R² uses the sum of squared distances to the complex mean. Approximate 95% marginal intervals use the local weighted Jacobian, SSE/(2N−P), and an approximate Student quantile. Bounds, poor conditioning, unresolved branches and nonconvergence can prevent estimation.
+
+The independent [Lin-KK screen](https://impedancepy.readthedocs.io/en/latest/validation.html) uses real least squares on stacked real and imaginary components with log-spaced Debye terms and series resistive, inductive and capacitive terms. It requires at least ten frequencies across 2–12 decades. Up to 600 points and 30 Debye terms are used in the solve. All selected points contribute to the residual checks. The first tested order with relative RMS ≤ 2%, maximum ≤ 5% and μ ≥ 0.5 passes this heuristic. Otherwise the lowest-RMS candidate is shown for review. These thresholds evaluate finite-band consistency. They cannot establish the physical origin of an arc or validate an experiment.
 
 ## Sources and maintenance
 
