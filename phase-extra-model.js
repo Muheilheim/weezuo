@@ -29,6 +29,7 @@
       grouped.get(frame).push([x, y]);
       if (grouped.size > 250) throw Error("frameLimit");
     }
+    if (settings.axis === "angle") phase.checkAngleHeaders(headers, 1);
     if (grouped.size < 2) throw Error("framesError");
     const frames = Array.from(grouped, ([index, points]) => {
       points.sort((a, b) => a[0] - b[0]);

@@ -17,17 +17,29 @@ function impedanceUnit(label){
  if(/^(?:k|kilo)$/i.test(prefix))return 'kohm';
  fail('unit');
 }
+function eisUnitPair(line){
+ return /^["' ]*(?:freq|频率|frequenz|f(?:\W|_))/i.test(line)&&/hz/i.test(line)&&/Ω|ohm/i.test(line);
+}
+function eisHeader([frequency='',real='',imag='']){
+ return /freq|频率|frequenz|^f(?:_|\W|$)/i.test(frequency)&&/real|re(?:\W|_|$)|z['′]|实部/i.test(real)&&
+  /imag|im(?:\W|_|$)|z['′]{2}|z["″]|虚部/i.test(imag);
+}
 function parseEIS(text){
  if(typeof text!=='string'||text.length>2000000)fail('size');
  const rows=[],numeric=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;let header=null;
  for(const raw of text.replace(/^\uFEFF/,'').split(/\r?\n/)){
-  const line=raw.trim();if(!line||line.startsWith('#'))continue;
-  const cells=(/[\t;,]/.test(line)?line.split(/[\t;,]/):line.split(/\s+/)).map(s=>s.trim().replace(/^"(.*)"$/,'$1'));
+  const cells=JV.measurementCells(raw,rows.length,eisHeader,eisUnitPair);
+  if(!cells)continue;
   if(cells.length!==3)fail('eis_columns');
   if(cells.every(s=>numeric.test(s)&&finite(Number(s))))rows.push(cells.map(Number));
-  else if(!header&&!rows.length&&/freq|频率|frequenz|^f(?:_|\W|$)/i.test(cells[0])&&/real|re(?:\W|_|$)|z['′]|实部/i.test(cells[1])&&/imag|im(?:\W|_|$)|z['′]{2}|z["″]|虚部/i.test(cells[2])){
-   const f=cells[0].replace(/\s/g,'');
-   const u1=impedanceUnit(cells[1]),u2=impedanceUnit(cells[2]);if(/(?:m|g|µ|μ|u|n)hz|rad/i.test(f)||/cm|mm|m[²2]/i.test(cells[1]+cells[2])||u1&&u2&&u1!==u2)fail('unit');
+  else if(!header&&!rows.length&&eisHeader(cells)){
+   const f=cells[0].normalize('NFKC').replace(/\s/g,'');
+   const hz=f.split(/[^a-zμ]+/i).filter(word=>/hz/i.test(word));
+   if(/rad/i.test(f)||hz.length>1||hz.length&&!/^(?:frequency|freq|frequenz|f)?k?hz$/i.test(hz[0]))fail('unit');
+   const u1=impedanceUnit(cells[1]),u2=impedanceUnit(cells[2]);
+   if(/cm|mm|m[²2]/i.test(cells[1]+cells[2])||u1&&u2&&u1!==u2)fail('unit');
+   const unknownUnit=label=>/\([^)]+\)|\[[^\]]+\]/.test(label.replace(/\(\s*Z\s*\)/ig,''));
+   if(!hz.length&&unknownUnit(f)||!u1&&unknownUnit(cells[1])||!u2&&unknownUnit(cells[2]))fail('unit');
    const s=cells[2].replace(/[\s_]/g,'');header={frequencyUnit:/khz/i.test(f)?'kHz':/hz/i.test(f)?'Hz':null,unit:u1||u2,imag:/^[-−]|^minus|^negative/i.test(s)?'negative':'signed'};
   }else fail('format');
   if(rows.length>5000)fail('eis_count');

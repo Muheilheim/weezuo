@@ -24,9 +24,17 @@ Crystal presets distinguish species using illustrative colors and visual sizes, 
 
 The website uses static HTML, CSS, and JavaScript with no frontend framework or external tracking script. German and Chinese static pages are generated from index.html with node qa/generate-language-pages.mjs; dynamic interface translations are in i18n.js. Publication titles and citation data retain their original wording. All website assets are stored in this repository. GitHub Pages can publish from the main branch and repository root. The .nojekyll file disables Jekyll processing.
 
+## Diffraction and spectroscopy imports
+
+The XRD angle input expects 2θ in degrees. For a column labelled `|q| (nm^-1)`, select **Thin films / in situ**, choose the radial q axis and set the input unit to nm⁻¹. A q or d-spacing header in an angle column stops the import.
+
+While a sample is loading, CSV export pauses. If an import fails, the plot still identifies the previous sample. Load a valid replacement or choose **Use previous result** to resume export. The DSC and TGA datasets and each diffraction setup keep separate import states.
+
 ## Electrical analysis and batch comparison
 
 Choose multiple CSV, TSV or TXT files in illuminated J–V, dark J–V, EIS or SCLC. The browser checks the files locally and lists input units and point counts. Check the experiment settings before selecting **Analyze batch**. Explicit headers supply each file's units. Files without units keep the fallback units from when the batch was selected. Editing a unit control changes that fallback. Opening another file leaves it unchanged. Group only measurements that share the other settings. The limit is 100 files, 2 MB per file and 40 MB in total.
+
+A leading `#` is allowed on the column header before the first data point. For example, `# Frequency (Hz),Zreal (kΩ),Zimag (kΩ)` and `# Voltage (V),Current density (mA/cm²)` carry the same units as their unprefixed versions. Keep one header per file. Use commas, tabs or semicolons when column names contain spaces. Correct ambiguous or unsupported units before running the affected file.
 
 Each J–V scan has its own row. SCLC uses the selected scan. The first successful file opens below the table. Select another row for detailed curves or export the whole summary as CSV, including warnings, failed files and settings. The batch exists only in this tab. Changing analysis settings clears previous batch results. Model transfers still require explicit user actions.
 

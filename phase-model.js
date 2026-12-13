@@ -76,16 +76,20 @@
     return axis === "q" ? x >= 0 && x <= (qInputUnit === "nm^-1" ? 1000 : 100) : x >= 0 && x < 180;
   }
 
+  function checkAngleHeaders(headers, column = 0) {
+    for (const line of headers) {
+      const text = line.normalize("NFKC").replace(/^[\s#%/\uFEFF]+/, "");
+      const fields = column && !/[\t;,]/.test(text) ? text.split(/\s+/) : text.split(/[\t;,]/);
+      const label = (fields[column] ?? "").trim().replace(/^["']\s*/, "").replace(/^[|∣‖∥]+\s*/, "");
+      if (/^(?:q(?:xy|[xyz])?|d(?:[ _-]?spacing)?|scattering[ _-]?vector|momentum[ _-]?transfer|netzebenenabstand|散射矢量|晶面间距)(?:$|[^a-z])/i.test(label)) throw Error("xrdAxisConflict");
+    }
+  }
+
   function parse(text, mode, axis = "angle", qInputUnit) {
     const rows = [], headers = [];
     let direction = 0, repeats = 0, duplicateCount = 0;
     const data = readTable(text, [2], headers);
-    if (mode === "xrd" && axis === "angle") {
-      for (const line of headers) {
-        const label = line.normalize("NFKC").replace(/^[\s#%/"\uFEFF]+/, "").split(/[\t;,]/)[0].trim();
-        if (/^(?:q(?:xy|[xyz])?|d(?:[ _-]?spacing)?|scattering[ _-]?vector|momentum[ _-]?transfer|netzebenenabstand|散射矢量|晶面间距)(?:$|[^a-z])/i.test(label)) throw Error("xrdAxisConflict");
-      }
-    }
+    if (mode === "xrd" && axis === "angle") checkAngleHeaders(headers);
     for (const [x, y] of data) {
       const domain = mode === "xrd" ? xrdDomain(x, axis, qInputUnit) :
         mode === "ftir" ? x > 0 && x <= 25000 : Math.abs(x) <= 20000;
@@ -388,7 +392,7 @@
     return fields.map(read => matches.length ? JSON.stringify(matches.map(read)) : "");
   }
 
-  const api = {defaults, parse, readTable, headerColumn, ftirOrdinateHint, convertFtirOrdinate, readFile, xrdDomain,
+  const api = {defaults, parse, readTable, headerColumn, checkAngleHeaders, ftirOrdinateHint, convertFtirOrdinate, readFile, xrdDomain,
     analyze, compareSpacings, detect, spacing, lowerBound, referenceEvidenceHeaders, referenceEvidence};
   if (typeof module === "object" && module.exports) module.exports = api;
   else global.PhaseModel = api;

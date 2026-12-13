@@ -5,13 +5,39 @@
 const HC=6.62607015e-34*299792458/1.602176634e-19*1e9;
 const fail=code=>{throw Error(code);};
 const finite=x=>Number.isFinite(x);
+// A leading # may mark a column header or an instrument comment. Never add
+// commented numbers to the trace or read a new header after the first point.
+function measurementCells(raw,started,isHeader,unitPair){
+ const line=raw.trim(),marked=line.startsWith('#');
+ if(!line||marked&&started)return null;
+ const body=marked?line.replace(/^#+\s*/,''):line;
+ const cells=(/[\t;,]/.test(body)?body.split(/[\t;,]/):body.split(/\s+/)).map(s=>s.trim().replace(/^"(.*)"$/,'$1'));
+ if(!marked)return cells;
+ // Ambiguous unit-bearing headings must not silently use the batch defaults.
+ const label=body.normalize('NFKC');
+ if(!isHeader(cells)){
+  if(unitPair(label))fail('unit');
+  return null;
+ }
+ // Free-text notes about a sweep can also contain the words "voltage" and "current".
+ if(!/[(\[_/Ω]|ohm|hz/i.test(label)&&cells.some(s=>/\s/.test(s))&&!unitPair(label))return null;
+ return cells;
+}
+function jvUnitPair(line){
+ return /^["' ]*(?:voltage|potential|bias|spannung|电压|[uv]|mv)(?=$|[^a-z])/i.test(line)&&
+  /(?:^|[^a-z])[a-zμ]*v(?=$|[^a-z])/i.test(line)&&/(?:^|[^a-z])[a-zμ]*a(?=$|[^a-z])/i.test(line);
+}
+function jvHeader([voltage='',current='']){
+ return /voltage|potential|bias|spannung|电压|^(?:mV|V)(?:$|[ _([])/i.test(voltage.normalize('NFKC'))&&
+  /current|strom|电流|^[JI](?:$|[ _([])|^(?:mA|A)(?:$|[ /·⋅∙×*.])/i.test(current.normalize('NFKC'));
+}
 function parseJV(text){
  if(typeof text!=='string'||text.length>2000000)fail('size');
  const numeric=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
  const points=[];let header=false,voltageUnit=null,currentUnit=null;
  for(const raw of text.replace(/^\uFEFF/,'').split(/\r?\n/)){
-  const line=raw.trim();if(!line||line.startsWith('#'))continue;
-  const cells=(/[\t;,]/.test(line)?line.split(/[\t;,]/):line.split(/\s+/)).map(x=>x.trim().replace(/^"(.*)"$/,'$1'));
+  const cells=measurementCells(raw,points.length,jvHeader,jvUnitPair);
+  if(!cells)continue;
   if(cells.length!==2)fail('columns');
   if(cells.every(x=>numeric.test(x)&&finite(Number(x))))points.push(cells.map(Number));
   else if(!header&&!points.length&&cells.every(x=>/[a-zA-Z\u4e00-\u9fff]/.test(x)&&!/^[-+]?(?:nan|inf(?:inity)?)$/i.test(x))){
@@ -19,8 +45,7 @@ function parseJV(text){
    // Normalize both solidus and inverse-area notation before detecting plain currents.
    const j=cells[1].normalize('NFKC').replace(/\s/g,'').replace(/\^/g,'').replace(/\u2212/g,'-')
     .replace(/[·⋅∙×*./]?cm(?:-2|\{-2\})/gi,'/cm2');
-   if(!/voltage|potential|bias|spannung|电压|^(?:mV|V)(?:$|[ _([])/i.test(v))fail('header');
-   if(!/current|strom|电流|^[JI](?:$|[ _([])|^(?:mA|A)(?:$|\/)/i.test(j))fail('header');
+   if(!jvHeader(cells))fail('header');
    if(/(?:^|[^a-z])(?:uV|kV|µV|μV)(?:$|[^a-z])/i.test(v))fail('unit');
    if(/(?:^|[^a-z])mV(?:$|[^a-z])/i.test(v))voltageUnit='mV';
    else if(/(?:^|[^a-z])V(?:$|[^a-z])/i.test(v))voltageUnit='V';
@@ -34,7 +59,8 @@ function parseJV(text){
     const density=/^\/cm2(?=$|[\])}])/i.test(suffix);
     if(!density&&/^[·⋅∙×*./a-zμ0-9-]|cm|mm|m-?2/i.test(suffix))fail('unit');
     currentUnit=(symbol.length===2?'mA':'A')+(density?'cm2':'');
-   }else if(/cm|mm|m-?2|[µμ]/i.test(label))fail('unit');
+   }else if(/cm|mm|m-?2|[µμ]|\([^)]+\)|\[[^\]]+\]/i.test(label))fail('unit');
+   if(!voltageUnit&&/\([^)]+\)|\[[^\]]+\]/.test(v))fail('unit');
    header=true;
   }else fail('format');
   if(points.length>20000)fail('count');
@@ -139,6 +165,6 @@ function convertSpectrum(points,{unit='nm',density=false}={}){
  }).sort((a,b)=>a.values[0]-b.values[0]);
  return {points:result.map(r=>r.values),wavelengths:result.map(r=>r.wavelength),unit,density,spacing:'original samples; increasing energy; no resampling'};
 }
-const api={HC,parseJV,splitSweeps,analyzeJV,convertSpectrum};
+const api={HC,measurementCells,parseJV,splitSweeps,analyzeJV,convertSpectrum};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeasurementModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -101,6 +101,7 @@
     if (paused) {
       target.settings = paused.settings;
       target.files.set(where, paused.file);
+      if (paused.error) target.imports.set(where, {error: paused.error});
       target.pausedImports.delete(where);
     } else {
       if (file?.beforeMethod) target.settings = file.beforeMethod;
@@ -122,7 +123,7 @@
   function ensure(mode) {
     if (dataByMode.has(mode)) return;
     const value = {settings: {...extra.models[mode]}, files: new Map(), examples: new Set(),
-      pausedImports: new Map(), request: 0, message: "", text: ""};
+      pausedImports: new Map(), imports: new Map(), message: "", text: ""};
     if (mode === "diffraction") {
       value.settings = diffractionDefaults(value.settings.kind, value.settings.axis);
       value.diffractionSettings = new Map();
@@ -150,7 +151,6 @@
       target.settings[key] = value;
     }
     target.message = "";
-    if (structural) target.request += 1;
     if (structural && !record() && wasExample && active === "diffraction") target.examples.add(slot(active, options()));
     syncDemo(active, target);
     if (["kind", "axis", "axisSeries", "units", "wavelength", "temperatureUnit", "qInputUnit", "toleranceMode"].includes(key)) {
@@ -280,10 +280,22 @@
     el("text").placeholder = schema(active, settings);
   }
 
+  // Thermal kinds and diffraction axes keep independent samples and import states.
+  function currentImport() {
+    return state().imports.get(slot(active, options()));
+  }
+
   function renderMessage() {
-    const error = state().message;
+    const attempt = currentImport();
+    const error = state().message || attempt?.error;
     el("status").textContent = error ? t(error) : "";
     el("status").dataset.error = String(!!error);
+    const previous = attempt?.error && record();
+    el("export").disabled = !!attempt || !lastResult;
+    el("import-warning").hidden = !attempt?.pending && !previous;
+    el("export-status").textContent = attempt?.pending ? t("readingSample") :
+      previous ? t("importBlocked", {sample: el("name").textContent}) : "";
+    el("keep-previous").hidden = !previous;
   }
 
   function renderInputHints(file, settings) {
@@ -303,9 +315,12 @@
     return Object.hasOwn(window.PhaseExtraStrings, key) || Object.hasOwn(window.PhaseStrings, key) ? key : "readError";
   }
 
-  function inputError(target, error) {
-    target.message = errorKey(error);
-    if (target === state()) renderMessage();
+  function inputError(target, where, error) {
+    target.imports.set(where, {error: errorKey(error)});
+    if (target === state() && where === slot(active, options())) {
+      target.message = "";
+      renderMessage();
+    }
   }
 
   function parse(mode, text, settings) {
@@ -317,8 +332,8 @@
     return data;
   }
 
-  function install(mode, target, where, name, text) {
-    const settings = target.settings;
+  function install(mode, target, settings, name, text) {
+    const where = slot(mode, settings);
     const data = parse(mode, text, settings);
     const axisHint = mode === "diffraction" && settings.kind === "series" ? extra.diffractionSeriesAxisHint(data) : null;
     const coordinateChanged = axisHint && settings.axisSeries !== axisHint;
@@ -328,27 +343,32 @@
     target.files.set(where, {data, unitHints, name, simulated:false, frame:0});
     target.pausedImports.delete(where);
     target.examples.delete(where);
-    target.message = "";
-    const needsDscMetadata = mode === "thermal" && target.settings.kind === "dsc";
+    target.imports.delete(where);
+    const needsDscMetadata = mode === "thermal" && settings.kind === "dsc";
     if (needsDscMetadata) {
-      target.settings.ramp = "";
-      target.settings.mass = "";
+      settings.ramp = "";
+      settings.mass = "";
     }
-    if (active === mode) {
+    if (active === mode && settings === target.settings) {
+      target.message = "";
       if (needsDscMetadata || coordinateChanged) renderInputs();
       render();
     }
   }
 
   async function loadFile(file) {
-    const mode = active, target = state(), where = slot(mode, options());
-    const request = ++target.request;
+    const mode = active, target = state(), settings = options(), where = slot(mode, settings);
+    // Only the latest attempt for this sample may publish a result or an error.
+    const request = {pending: true};
+    target.imports.set(where, request);
+    target.message = "";
+    renderMessage();
     try {
       const text = await phase.readFile(file);
-      if (request !== target.request) return;
-      install(mode, target, where, file.name, text);
+      if (target.imports.get(where) !== request) return;
+      install(mode, target, settings, file.name, text);
     } catch (error) {
-      if (request === target.request) inputError(target, error);
+      if (target.imports.get(where) === request) inputError(target, where, error);
     }
   }
 
@@ -694,7 +714,6 @@
     el("empty").textContent = t(support ? "empty" : "emptyImport");
     plot.draw(lastResult?.plot ?? fallbackPlot(file, settings));
     legend(file ? [[file.simulated ? "simulatedCurve" : "sampleCurve", "phase-sample"], ...(lastResult?.legend ?? [])] : []);
-    el("export").disabled = !lastResult;
     renderInputHints(file, settings);
     renderMessage();
     methodInfo(active === "thermal" ? settings.kind : active);
@@ -773,7 +792,7 @@
   }
 
   function exportResult() {
-    if (!lastResult || !lastFile) return;
+    if (currentImport() || !lastResult || !lastFile || lastFile !== record()) return;
     const {name, header, rows} = exportRows(lastResult, lastFile, options());
     const origin = lastFile.simulated ? "simulated" : lastFile.name || "pasted";
     const material = lastFile.source?.type === "structure" ? lastFile.preset.material.key : "";
@@ -800,27 +819,27 @@
     delete drop.dataset.drag;
     const files = event.dataTransfer.files;
     if (files.length === 1) loadFile(files[0]);
-    else if (files.length > 1) inputError(state(), Error("filesError"));
+    else if (files.length > 1) inputError(state(), slot(active, options()), Error("filesError"));
   });
   el("text").addEventListener("input", () => { state().text = el("text").value; });
   el("import").addEventListener("click", () => {
     const target = state();
-    target.request += 1;
-    try { install(active, target, slot(active, options()), "", el("text").value); }
-    catch (error) { inputError(target, error); }
+    try { install(active, target, options(), "", el("text").value); }
+    catch (error) { inputError(target, slot(active, options()), error); }
   });
   el("demo").addEventListener("click", () => {
     const target = state(), settings = target.settings;
     const where = slot(active, settings);
     const paused = target.pausedImports.get(where);
-    target.request += 1;
+    const error = currentImport()?.error;
+    target.imports.delete(where);
     target.message = "";
     const file = record();
     if (paused || file?.source?.type === "method") {
       leaveDemo(target, where);
     } else {
       if (file && !file.simulated) {
-        target.pausedImports.set(where, {file, settings: {...settings}});
+        target.pausedImports.set(where, {file, settings: {...settings}, error});
         target.settings = active === "diffraction" ?
           {...diffractionDefaults(settings.kind, settings.axis), axisSeries: settings.axisSeries} : {...extra.models[active]};
         if (active === "thermal") Object.assign(target.settings, {kind: settings.kind, units: settings.kind === "dsc" ? "mW" : "percent"});
@@ -831,9 +850,9 @@
     render();
   });
   el("clear").addEventListener("click", () => {
-    state().request += 1;
     state().message = "";
     const where = slot(active, options());
+    state().imports.delete(where);
     if (record()?.source?.type === "method") {
       leaveDemo(state(), where);
       renderInputs();
@@ -866,6 +885,12 @@
     render();
   });
   new ResizeObserver(drawMap).observe(mapCanvas);
+  el("keep-previous").addEventListener("click", () => {
+    if (!record() || !currentImport()?.error) return;
+    state().imports.delete(slot(active, options()));
+    renderMessage();
+    el(el("export").disabled ? "file" : "export").focus();
+  });
   el("export").addEventListener("click", exportResult);
   const compactPanel = matchMedia("(max-width: 690px)");
   el("settings-panel").open = !compactPanel.matches;
