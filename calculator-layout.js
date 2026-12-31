@@ -14,6 +14,24 @@ for(const id of ['eq-bandgap','pl-bandgap']){
  const settings=output.querySelector(':scope>.rl-method');if(settings)controls.append(settings);
  main.append(controls,output);shell.append(main);addon.append(shell);addon.classList.add('calc-subtool');owner.after(addon);
 }
+function jumpButton(label,target,focus){
+ const button=node('button','calc-shortcut calc-mobile-jump');
+ button.type='button';
+ button.textContent=label;
+ button.setAttribute('data-literal','');
+ button.addEventListener('click',()=>{
+  focus.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+ });
+ return button;
+}
+function sectionLink(id,label){
+ const a=node('a','calc-shortcut calc-section-link');
+ a.href='#'+id;
+ a.textContent=label;
+ a.setAttribute('data-literal','');
+ return a;
+}
 const configurations=[
  ['eis-calculator','eis-calc','eis-choose','eis-source',null,'eis-reset','eis-export'],
  ['sclc-calculator','sclc-calc','sclc-choose','sclc-source',null,'sclc-reset','sclc-export'],
@@ -86,6 +104,23 @@ for(const [hostId,calcId,chooseId,sourceId,guardId,resetId,exportId] of configur
  results.append(...output.children);
  const metrics=results.querySelector(':scope>.rl-metrics');if(metrics)results.prepend(metrics);
  output.replaceChildren(header,results,...(actions.children.length?[actions]:[]));
+ if(hostId==='eqe-calculator'&&metrics){
+  metrics.after($('eq-to-bandgap'));
+ }
+ if(hostId==='bandgap-calculator'&&$('bandgap-analysis')){
+  const analysis=$('bandgap-analysis');
+  host.after(analysis);
+  analysis.querySelector('h3').append(sectionLink('bandgap-jsc',T('Back to Jsc ↑','Zurück zu Jsc ↑','返回 Jsc 计算 ↑')));
+  const gap=$('bg-eg').closest('.rl-field'), presets=body.querySelector('[data-eg]').parentElement;
+  presets.classList.add('bg-gap-presets');
+  gap.after(presets);
+  $('bg-match-details').append(jumpButton(T('See Jsc ↓','Jsc ansehen ↓','查看 Jsc 结果 ↓'),output,results));
+  const row=node('div','bg-gap-label');
+  gap.prepend(row);
+  row.append(gap.querySelector('label'),sectionLink('bandgap-analysis',T('Estimate bandgap ↓','Bandlücke schätzen ↓','估算带隙 ↓')));
+ }
+ title.append(jumpButton(T('Results ↓','Ergebnisse ↓','查看结果 ↓'),output,results));
+ header.append(jumpButton(T('Inputs ↑','Eingaben ↑','返回参数 ↑'),controls,body));
  if(hostId==='resistance-calculator'){
   const quick = node('div', 'rl-quick-resistances');
   quick.append($('rl-series-controls'), $('rl-shunt-controls'));

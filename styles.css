@@ -682,3 +682,31 @@ html[lang="zh-CN"] {
  .research-section{background-image:linear-gradient(to bottom,var(--hero-background) 2px,transparent clamp(40px,5vw,72px)),url("./assets/research-800.webp")}
  html:is([lang="de"],[lang="zh-CN"]) .research-section::before{background-image:url("./assets/research-800.webp")}
 }
+
+/* Keep the current section visible on long pages. */
+.header .nav a[aria-current="location"]::after{right:0;height:2px}
+.header .calculators-nav-link[aria-current="location"]{background:var(--soft);color:var(--ink);border-color:var(--control)}
+html[data-theme="dark"] .header .calculators-nav-link[aria-current="location"]{background:var(--ink);color:var(--bg)}
+.publications-section .publication-tools summary{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:100%;
+ padding:8px 14px;min-height:42px;font-size:13px;font-weight:600;line-height:1.45;
+ background:var(--surface);border:1px solid var(--line);border-radius:7px
+}
+.publication-tools summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);flex:none}
+.publication-tools[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.publication-tools summary:hover{border-color:var(--control);background:var(--soft)}
+.publication-tools[open]+.publication-summary{align-items:center;flex-wrap:wrap;gap:4px 12px}
+.publication-reset{font:600 13px/1.4 var(--sans);min-height:40px;padding:4px 10px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.publication-reset:hover{background:var(--soft);border-color:var(--control)}
+.publication-reset:not([hidden])+span{display:none}
+.publication-tools .publication-tabs button{min-height:42px}
+@media(max-width:720px){
+ .header .nav{justify-content:space-evenly}
+ .header .nav>a{min-width:40px;justify-content:center}
+ .publication-tools .search-box input,.publication-tools select{font-size:16px;min-height:44px}
+ .publication-tools .search-controls{flex-wrap:wrap}
+ .publication-tools .search-box{min-width:min(100%,190px)}
+ .publication-tools .search-box input{min-width:0}
+ .publication-tools #clear-search{min-width:34px;min-height:38px}
+ .publication-tools .search-box input::placeholder{font-size:13px}
+}

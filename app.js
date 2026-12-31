@@ -43,9 +43,36 @@
     $("#theme-button").setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
     $('meta[name="theme-color"]').content = theme === "dark" ? "#011923" : "#011f34";
   }
+  const header = $(".header");
+  const sectionLinks = [...header.querySelectorAll(".nav a[href^='#'], .calculators-nav-link")].map(link => ({
+    link, section: document.getElementById(link.hash.slice(1))
+  })).filter(item => item.section);
+  let currentLink = null;
+  let navFrame = 0;
+  function highlightSection() {
+    navFrame = 0;
+    const edge = header.getBoundingClientRect().bottom + 32;
+    const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    const active = sectionLinks.find(({ section }) => {
+      if (bottom) return section.id === "contact";
+      const rect = section.getBoundingClientRect();
+      return rect.top <= edge && rect.bottom > edge;
+    })?.link || null;
+    if (active === currentLink) return;
+    currentLink?.removeAttribute("aria-current");
+    active?.setAttribute("aria-current", "location");
+    currentLink = active;
+  }
+  function queueHighlight() {
+    if (!navFrame) navFrame = requestAnimationFrame(highlightSection);
+  }
+  window.addEventListener("scroll", queueHighlight, { passive: true });
+  window.addEventListener("resize", queueHighlight);
+  window.addEventListener("load", queueHighlight);
+  window.addEventListener("pv-route-change", queueHighlight);
   if (typeof ResizeObserver === "function") {
-    const header = $(".header");
     new ResizeObserver(() => {
+      queueHighlight();
       const padding = header.offsetHeight + 12;
       document.documentElement.style.setProperty("--homepage-scroll-padding", padding + "px");
     }).observe(header);
@@ -230,35 +257,38 @@
     row.append(node("div", "pub-year", String(paper.year)), main);
     return row;
   }
+  const reset = node("button", "publication-reset", "Reset filters");
+  reset.type = "button";
+  reset.addEventListener("click", resetFilters);
+  $("#results-status").after(reset);
   function setPublicationScope(nextScope) {
     scope = nextScope;
-    search.value = "";
-    yearFilter.value = "all";
     visibleCount = pageSize;
     render();
   }
   function resetFilters() {
-    setPublicationScope("all");
+    search.value = "";
+    yearFilter.value = "all";
+    setPublicationScope(scope);
     search.focus();
   }
   function render() {
-    const words = normalize(search.value.trim()).split(/\s+/).filter(Boolean);
-    const filtered = papers.filter(p => (scope === "all" || p.selected) && (yearFilter.value === "all" || p.year === Number(yearFilter.value)) && words.every(word => searchable.get(p.id).includes(word)));
+    const year = archive.open ? yearFilter.value : "all";
+    const words = normalize(archive.open ? search.value.trim() : "").split(/\s+/).filter(Boolean);
+    const filtered = papers.filter(p => (scope === "all" || p.selected) && (year === "all" || p.year === Number(year)) && words.every(word => searchable.get(p.id).includes(word)));
     const visible = filtered.slice(0, visibleCount);
     list.replaceChildren(...visible.map(publicationRow));
     if (!visible.length) {
       const empty = node("div", "empty-state");
-      const reset = node("button", "", "Reset filters");
-      reset.type = "button";
-      reset.addEventListener("click", resetFilters);
-      empty.append(node("p", "", "No publications match these filters."), reset);
+      empty.append(node("p", "", "No publications match these filters."));
       list.append(empty);
     }
     document.querySelectorAll("[data-scope]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.scope === scope)));
     $("#clear-search").hidden = !search.value;
     $("#load-more").hidden = visible.length >= filtered.length;
     $("#load-more-label").textContent = scope === "selected" ? "Show more selected papers" : "View more publications";
-    const qualifier = words.length || yearFilter.value !== "all" ? " matching" : scope === "selected" ? " selected" : "";
+    reset.hidden = !archive.open || (!search.value && year === "all");
+    const qualifier = words.length || year !== "all" ? " matching" : scope === "selected" ? " selected" : "";
     $("#results-status").textContent = "Showing " + visible.length + " of " + filtered.length + qualifier + " publication" + (filtered.length === 1 ? "" : "s");
   }
   $("#selected-count").textContent = papers.filter(p => p.selected).length;

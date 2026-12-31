@@ -20,11 +20,25 @@ tabs.forEach((tab,index)=>{
     let next;
     if(event.key==="ArrowRight")next=(index+1)%tabs.length;
     if(event.key==="ArrowLeft")next=(index+tabs.length-1)%tabs.length;
+    if(event.key==="ArrowUp"||event.key==="ArrowDown"){
+      const columns=getComputedStyle(tab.parentElement).gridTemplateColumns.split(" ").length;
+      next=(index+(event.key==="ArrowDown"?columns:-columns)+tabs.length)%tabs.length;
+    }
     if(event.key==="Home")next=0;
     if(event.key==="End")next=tabs.length-1;
     if(next===undefined)return;
     event.preventDefault();tabs[next].click();tabs[next].focus({preventScroll:true});
   });
+});
+document.querySelector(".calculators-nav-link")?.addEventListener("click",event=>{
+  if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  const active=tabs.find(tab=>tab.getAttribute("aria-selected")==="true");
+  if(!active)return;
+  event.preventDefault();
+  if(location.hash!=="#"+active.dataset.pvTool)history.pushState(null,"","#"+active.dataset.pvTool);
+  window.dispatchEvent(new Event("pv-route-change"));
+  active.focus({preventScroll:true});
+  active.parentElement.scrollIntoView({block:"start"});
 });
 function selectFromHash(){
   const key=location.hash.slice(1);
@@ -36,6 +50,7 @@ const data=window.PV_SPECTRAL_DATA, M=window.PVSpectral;
 if(!data||!M)return;
 M.checkSpectrum(data.spectrum);
 const fmt=(v,n=2)=>Number(v).toFixed(n);
+const csvSource=name=>/^\s*[=+@-]/.test(name)?"'"+name:name;
 const $=id=>document.getElementById(id);
 const lang=document.documentElement.lang.toLowerCase();
 const T=(en,de,zh)=>lang.startsWith("zh")?zh:lang==="de"?de:en;
@@ -221,7 +236,18 @@ function mountBandgapVoc(root,bandgapCurrents,drawBandgap){
       <span id="bg-table-legend" class="sp-table-line">${T("Reference Jsc table","Jsc-Referenztabelle","Jsc 参考表")}</span>
     </div>`;
   const tableSummary=root.querySelector("#bg-table-value");
-  tableSummary.before(plot);
+  const spectrumLink=document.createElement("button");
+  spectrumLink.type="button";
+  spectrumLink.id="bg-spectrum-link";
+  spectrumLink.className="calc-shortcut";
+  spectrumLink.setAttribute("data-literal","");
+  spectrumLink.hidden=true;
+  spectrum.tabIndex=-1;
+  spectrumLink.addEventListener("click",()=>{
+    spectrum.focus({preventScroll:true});
+    spectrum.scrollIntoView({block:"start"});
+  });
+  tableSummary.before(spectrumLink,plot);
   tableSummary.after(spectrum,output);
   const temperature=$("bg-voc-temperature"), useEqe=$("bg-voc-use-eqe");
   const plqy=$("bg-voc-plqy");
@@ -327,7 +353,7 @@ function mountBandgapVoc(root,bandgapCurrents,drawBandgap){
       if(!(result.jsc>0))return null;
       let basisLabel;
       if(eqe)basisLabel="02 EQE · "+eqeName(eqe);
-      else basisLabel=(eqePercent===100?"SQ":"EQE "+fmt(eqePercent,1)+"%")+" · Eg = "+fmt(eg,3)+" eV";
+      else basisLabel=(eqePercent===100?"SQ":"EQE "+fmt(eqePercent)+"%")+" · Eg = "+fmt(eg,3)+" eV";
       return {generation:result.jsc,j0rad:result.j0rad,basis:opticalBasis(context),source:basisLabel};
     }catch{return null;}
   };
@@ -458,7 +484,7 @@ function mountBandgapVoc(root,bandgapCurrents,drawBandgap){
             curveCollection=collection;
           }
           show(selectedMetric,radiative.voc,"V",4);
-          selectedNote.textContent="EQE "+fmt(bandResult.eqePercent,1)+"%";
+          selectedNote.textContent="EQE "+fmt(bandResult.eqePercent)+"%";
           if(collection<1){
             const loss=fmt(1000*(sq.voc-radiative.voc),1)+"\u00a0mV";
             selectedNote.textContent+=" · "+T("−"+loss+" vs SQ","−"+loss+" ggü. SQ","较 SQ 低 "+loss);
@@ -485,6 +511,8 @@ function mountBandgapVoc(root,bandgapCurrents,drawBandgap){
       status.textContent=T("Check the calculation inputs and EQE coverage.","Eingaben und EQE-Wellenlängenbereich prüfen.","请检查输入和 EQE 的波长覆盖范围。");
       radiative=null;
     }
+    spectrumLink.hidden=!eqe;
+    spectrumLink.textContent=eqe?T("02 spectrum · Radiative-limit Voc","Spektrum 02 · Voc an der Strahlungsgrenze","02 原光谱 · 辐射极限 Voc")+" "+spectrumVoc.textContent+" ↓":"";
     drawBandgap(voltage,eqeCurve,sqReference);
     if(!radiative)return;
 
@@ -597,16 +625,16 @@ const bandRoot=$("bandgap-calculator");
 let bandResult=null;
 if(bandRoot){
 bandRoot.innerHTML='<div class="sp-shell"><div class="rl-main"><div class="rl-controls">'+
-  '<h3>Absorption edge</h3><p class="rl-small">Set the bandgap and the fraction of above-gap photons collected.</p>'+
+  '<h3>Absorption edge</h3>'+
   '<div class="rl-field"><label for="bg-eg">Bandgap Eɡ</label><div class="rl-input-row"><input id="bg-eg" type="number" min="0.5" max="3" step="0.01" value="1.55"><span class="rl-unit">eV</span></div><label class="sr-only" for="bg-eg-slider">Adjust bandgap in eV</label><input id="bg-eg-slider" type="range" min="0.5" max="3" step="0.01" value="1.55"><div class="rl-range-labels"><span>0.5 eV</span><span>3.0 eV</span></div></div>'+
-  '<div class="rl-field"><label for="bg-collection">EQE above the bandgap</label><div class="rl-input-row"><input id="bg-collection" type="number" min="0" max="100" step="1" value="100"><span class="rl-unit">%</span></div><label class="sr-only" for="bg-collection-slider">Adjust uniform EQE percentage</label><input id="bg-collection-slider" type="range" min="0" max="100" step="1" value="100"><div class="rl-range-labels"><span>0%</span><span>100% · ideal</span></div></div>'+
+  '<div class="rl-field"><label for="bg-collection">EQE above the bandgap</label><div class="rl-input-row"><input id="bg-collection" type="number" min="0" max="100" step="0.01" value="100"><span class="rl-unit">%</span></div><label class="sr-only" for="bg-collection-slider">Adjust uniform EQE percentage</label><input id="bg-collection-slider" type="range" min="0" max="100" step="0.01" value="100"><div class="rl-range-labels"><span>0%</span><span>100% · ideal</span></div></div>'+
   '<div class="sp-row"><button class="rl-action" type="button" data-eg="1.12">1.12 eV</button><button class="rl-action" type="button" data-eg="1.55">1.55 eV</button><button class="rl-action" type="button" data-eg="1.75">1.75 eV</button></div>'+
   '<label class="rl-check sp-wide"><input id="bg-show-table" type="checkbox" checked>Compare supplied bandgap table</label>'+
   '<p class="sp-message" id="bg-message" role="status"></p>'+
 '</div><div class="rl-output"><div class="rl-chart-heading"><div><h3 id="bg-voc" data-literal>'+T("Bandgap vs. Jsc and Voc","Bandlücke, Jsc und Voc","带隙与 Jsc、Voc")+'</h3><p class="rl-small">AM1.5G · step-edge absorption model</p></div></div>'+
   '<dl class="rl-metrics sp-bandgap-metrics" aria-live="polite" aria-atomic="true">'+
     '<div><dt>Calculated Jsc</dt><dd id="bg-jsc"></dd><span class="rl-metric-note" id="bg-eqe-note"></span></div>'+
-    '<div data-literal><dt>'+T("Estimated Voc","Geschätzter Voc","估算 Voc")+'</dt><dd id="bg-voc-selected">—</dd><span class="rl-metric-note" id="bg-voc-selected-note"></span></div>'+
+    '<div data-literal><dt>'+T("Uniform EQE Voc","Voc bei konstanter EQE","均匀 EQE 模型 Voc")+'</dt><dd id="bg-voc-selected">—</dd><span class="rl-metric-note" id="bg-voc-selected-note"></span></div>'+
     '<div><dt>Absorption cutoff</dt><dd id="bg-cutoff"></dd><span class="rl-metric-note">λɡ = hc / Eɡ</span></div>'+
     '<div><dt>100% EQE limit</dt><dd id="bg-limit"></dd><span class="rl-metric-note">Same bandgap</span></div></dl>'+
   '<p class="sp-summary" id="bg-table-value"></p><div class="sp-row"><button class="rl-action" type="button" id="bg-export">Export bandgap curve ↓</button><button class="rl-action" type="button" id="bg-to-lab">Use Jsc in resistance lab ↑</button><button class="rl-action" type="button" id="bg-voc-to-lab" data-literal disabled>'+T("Use uniform-EQE Jsc and Voc in 03","Jsc und Voc bei konstanter EQE in 03 verwenden","将均匀 EQE 的 Jsc 与 Voc 用于 03")+'</button></div>'+
@@ -639,7 +667,7 @@ function drawBandgap(voltage,eqeCurve,sqReference){
     const percent=bandResult.eqePercent;
     if(showTable)series.push({points:table,dashed:true});
     series.push({points:curve.map(([eg,jsc])=>[eg,jsc*percent/100]),className:"sp-jsc-curve"});
-    $("bg-curve-legend").textContent=T("Integrated Jsc","Integrierter Jsc","光谱积分 Jsc")+" · EQE "+fmt(percent,1)+"%";
+    $("bg-curve-legend").textContent=T("Integrated Jsc","Integrierter Jsc","光谱积分 Jsc")+" · EQE "+fmt(percent)+"%";
   }
   if(sqReference)series.push({points:sqReference,secondary:true,
     className:"sp-sq-voc-curve",color:"var(--sp-sq-voc-color)"});
@@ -668,8 +696,90 @@ function drawBandgap(voltage,eqeCurve,sqReference){
   }:null);
 }
 
+// 02 integrates a spectrum. 01 needs the constant EQE that gives the same
+// current at this particular bandgap, not the mean over the measured interval.
+const collection=$("bg-collection"), useSpectrum=$("bg-voc-use-eqe");
+const matchBox=document.createElement("section");
+matchBox.className="eqe-match";
+matchBox.setAttribute("data-literal","");
+matchBox.setAttribute("aria-labelledby","bg-match-title");
+matchBox.innerHTML=
+  '<div class="eqe-match-head"><strong id="bg-match-title">'+T("EQE from 02","EQE aus 02","从 02 换算 EQE")+'</strong>'+
+    '<button type="button" class="calc-shortcut" id="bg-import-eqe"></button></div>'+
+  '<div id="bg-match-details" hidden>'+
+    '<div id="bg-match-source"></div>'+
+    '<div id="bg-match-currents">'+
+      '<div><span>'+T("Jsc / limit","Jsc / Grenzwert","积分 Jsc / 上限")+'</span><span id="bg-match-ratio"></span></div>'+
+      '<div><span>ΔJsc '+T("(limit − Jsc)","(Grenze − Jsc)","（上限 − 积分）")+'</span><span id="bg-match-delta"></span></div></div>'+
+    '<div class="eqe-match-value"><span>'+T("Equivalent EQE","Äquivalente EQE","等效 EQE")+'</span><strong id="bg-match-value"></strong></div>'+
+    '<button type="button" class="rl-action" id="bg-apply-eqe" aria-describedby="bg-match-value bg-match-info"></button>'+
+  '</div><p id="bg-match-info" role="status"></p>';
+collection.closest(".rl-field").after(matchBox);
+const applyEQE=$("bg-apply-eqe");
+let applied=null;
+function currentMatch(){
+  const spectrum=window.BandgapInputs.eqe?.(), eg=$("bg-eg").valueAsNumber;
+  const ideal=eg>=.5&&eg<=3 ? bandResult?.ideal??M.bandgap(data.spectrum,eg).ideal : null;
+  const percent=spectrum&&ideal ? spectrum.jsc/ideal*100 : NaN;
+  return {spectrum,eg,ideal,percent,valid:percent>=0&&percent<=100};
+}
+function showMatch(){
+  const {spectrum,ideal,percent,valid}=currentMatch();
+  const active=spectrum&&(!spectrum.example||useSpectrum.checked||applied);
+  $("bg-match-details").hidden=!active;
+  $("bg-match-source").textContent=active?(spectrum.example?
+    T("Workbook example","Arbeitsmappenbeispiel","工作簿示例"):spectrum.source):"";
+  $("bg-import-eqe").textContent=active?T("Edit in 02 →","Zu 02 →","更换光谱 →"):T("Import →","Importieren →","去导入 →");
+  $("bg-match-currents").hidden=!ideal;
+  $("bg-match-ratio").textContent=active&&ideal?fmt(spectrum.jsc)+" / "+fmt(ideal)+" mA/cm²":"";
+  $("bg-match-delta").textContent=active&&ideal?fmt(ideal-spectrum.jsc)+" mA/cm²":"";
+  const shown=percent>100&&fmt(percent)==="100.00"?"> 100":fmt(percent);
+  $("bg-match-value").textContent=active&&Number.isFinite(percent)?shown+"%":"—";
+  applyEQE.disabled=!active||!valid;
+  applyEQE.textContent=applied?T("Undo","Rückgängig","撤销填入"):T("Use this EQE for Jsc","EQE für Jsc übernehmen","填入上方 EQE");
+  matchBox.dataset.state=!active?"idle":!valid?"warning":applied?"applied":"ready";
+  const info=!active?
+    T("Import a spectrum in 02 to calculate an equivalent EQE.","Spektrum in 02 importieren, um die äquivalente EQE zu berechnen.","在 02 导入实测光谱，即可按当前带隙换算。"):
+    !ideal?T("Enter a bandgap from 0.5 to 3 eV.","Bandlücke von 0,5 bis 3 eV eingeben.","请先输入 0.5–3 eV 的带隙。"):
+    !valid?T("Jsc exceeds the limit. Check the bandgap, sample and EQE units.","Jsc liegt über der Grenze. Bandlücke, Probe und EQE-Einheit prüfen.","积分 Jsc 超出当前带隙上限，请核对带隙、样品和 EQE 单位。"):
+    applied?T("Applied. Changing the gap or spectrum restores the previous value.","Übernommen. Eine Änderung der Bandlücke oder des Spektrums stellt den vorherigen Wert wieder her.","已填入。更改带隙或光谱会恢复原值。"):
+    T("Jsc ÷ limit × 100%. Matches current only.","Jsc ÷ Grenzwert × 100 %. Nur für den Stromabgleich.","积分 Jsc ÷ 上限 × 100%。仅用于匹配电流。");
+  if($("bg-match-info").textContent!==info)$("bg-match-info").textContent=info;
+}
+applyEQE.addEventListener("click",()=>{
+  const {spectrum,eg,percent,valid}=currentMatch();
+  if(!valid)return;
+  if(applied){
+    collection.value=applied.previous;
+    applied=null;
+  }else{
+    applied={identity:spectrum.identity,eg,previous:collection.value,value:fmt(percent)};
+    collection.value=applied.value;
+  }
+  updateBandgap();
+});
+$("bg-import-eqe").addEventListener("click",()=>{
+  $("pv-tab-eqe").click();
+  $("eq-file-choose").focus({preventScroll:true});
+  $("eqe-calculator").scrollIntoView({block:"start"});
+});
+useSpectrum.addEventListener("change",showMatch);
+window.addEventListener("bandgap:eqe",()=>{
+  if(applied)updateBandgap();
+  else showMatch();
+});
+
 function updateBandgap(){
-  const eg=$("bg-eg").valueAsNumber,percent=$("bg-collection").valueAsNumber;
+  const eg=$("bg-eg").valueAsNumber;
+  if(applied){
+    if(collection.value!==applied.value)applied=null;
+    else if(eg!==applied.eg||window.BandgapInputs.eqe?.()?.identity!==applied.identity){
+      collection.value=applied.previous;
+      applied=null;
+    }
+  }
+  const percent=collection.valueAsNumber;
+  bandRoot.querySelectorAll("[data-eg]").forEach(b=>b.setAttribute("aria-pressed",String(eg===Number(b.dataset.eg))));
   try{
     bandResult={...M.bandgap(data.spectrum,eg,percent/100),eqePercent:percent};
     $("bg-eg").removeAttribute("aria-invalid");$("bg-collection").removeAttribute("aria-invalid");
@@ -679,7 +789,7 @@ function updateBandgap(){
     $("bg-cutoff").innerHTML=fmt(bandResult.cutoff,1)+'<small> nm</small>';
     $("bg-jsc").innerHTML=fmt(bandResult.jsc)+'<small> mA/cm²</small>';
     $("bg-limit").innerHTML=fmt(bandResult.ideal)+'<small> mA/cm²</small>';
-    $("bg-eqe-note").textContent="Uniform EQE: "+fmt(percent,1)+"%";
+    $("bg-eqe-note").textContent="Uniform EQE: "+fmt(percent)+"%";
     const lookup=M.interpolate(table,eg);
     $("bg-table-value").textContent="At "+fmt(eg,3)+" eV: supplied table "+fmt(lookup)+" mA/cm²; spectrum integral at 100% EQE "+fmt(bandResult.ideal)+" mA/cm².";
     $("bg-export").disabled=false;$("bg-to-lab").disabled=bandResult.jsc<1||bandResult.jsc>60;
@@ -689,6 +799,7 @@ function updateBandgap(){
     $("bg-eqe-note").textContent="";
     $("bg-table-value").textContent="Enter valid inputs to calculate.";
   }
+  showMatch();
   updateVoc();
 }
 ["bg-eg","bg-collection"].forEach(id=>$(id).addEventListener("input",updateBandgap));
@@ -706,6 +817,8 @@ $("bg-export").addEventListener("click",()=>{
   const fraction=bandResult.eqePercent/100;
   saveCSV("bandgap-jsc.csv",[
     ["spectrum",data.meta.spectrum],["uniform_EQE_percent",bandResult.eqePercent],
+    ...(applied?[["matched_spectrum",csvSource(window.BandgapInputs.eqe().source)],["matched_bandgap_eV",applied.eg],
+      ["integrated_Jsc_mA_cm2",window.BandgapInputs.eqe().jsc],["Jsc_limit_minus_integral_mA_cm2",bandResult.ideal-window.BandgapInputs.eqe().jsc]]:[]),
     ["method","Piecewise-linear irradiance, exact per-interval Simpson integration"],
     ["temperature_K",selectedVoltage?.temperature??""],
     ["Voc_basis","EQE-scaled photocurrent at fixed radiative dark current"],[],
@@ -713,7 +826,7 @@ $("bg-export").addEventListener("click",()=>{
     ...curve.map(([eg,jsc],index)=>[eg,M.HC_EV_NM/eg,jsc,jsc*fraction,M.interpolate(table,eg),
       selectedVoltage?.points[index][1]??"",selectedSQCurve?.[index][1]??""]),
     ...(selectedEQECurve?[
-      [],["EQE_source",/^\s*[=+@-]/.test(selectedEQECurve.source)?"'"+selectedEQECurve.source:selectedEQECurve.source],
+      [],["EQE_source",csvSource(selectedEQECurve.source)],
       ["EQE_reference_bandgap_eV",selectedEQECurve.eg],
       ["EQE_temperature_K",selectedEQECurve.temperature],
       ["EQE_curve_method","Photon-energy shift of imported EQE samples by Eg minus the reference Eg"],
@@ -730,7 +843,7 @@ const pastedSource=()=>document.documentElement.lang==='de'?"Eingefügte EQE-Dat
 const sourceLabel=()=>source==="example"?"Supplied workbook example":sourceName||pastedSource();
 window.BandgapInputs=window.BandgapInputs||{};
 window.BandgapInputs.eqe=()=>eqePoints&&result
-  ?{points:eqePoints,identity:eqePoints,source:sourceLabel(),jsc:result.jsc}
+  ?{points:eqePoints,identity:eqePoints,example:source==="example",source:sourceLabel(),jsc:result.jsc}
   :null;
 eqRoot.innerHTML='<div class="sp-shell"><div class="rl-main"><div class="rl-controls">'+
   '<h3>Your EQE spectrum</h3><p class="rl-small">Paste two columns from Excel or import a CSV, TSV or TXT file. Wavelength must be in nm.</p>'+
@@ -741,10 +854,10 @@ eqRoot.innerHTML='<div class="sp-shell"><div class="rl-main"><div class="rl-cont
 '</div><div class="rl-output sp-result" id="eq-output"><div class="rl-chart-heading"><div><h3 id="eq-chart-title">External quantum efficiency</h3><p class="rl-small" id="eq-source"></p></div></div>'+
   '<div class="sp-chart-switch" role="group" aria-label="EQE chart type"><button type="button" data-eq-plot="eqe" aria-pressed="true">EQE</button><button type="button" data-eq-plot="cumulative" aria-pressed="false">Cumulative Jsc</button><button type="button" data-eq-plot="density" aria-pressed="false">Spectral current</button></div>'+
   svg("eq-chart","EQE spectrum or its cumulative integrated short-circuit current")+
-  '<dl class="rl-metrics" aria-live="polite" aria-atomic="true"><div><dt>Integrated Jsc</dt><dd id="eq-jsc"></dd><span class="rl-metric-note">AM1.5G</span></div><div><dt>Integration interval</dt><dd id="eq-span"></dd><span class="rl-metric-note">nm · supplied data overlap</span></div><div><dt>Photon-weighted EQE</dt><dd id="eq-weighted"></dd><span class="rl-metric-note">Within this interval</span></div></dl>'+
+  '<dl class="rl-metrics" aria-live="polite" aria-atomic="true"><div><dt>Integrated Jsc</dt><dd id="eq-jsc"></dd><span class="rl-metric-note">AM1.5G</span></div><div><dt>Integration interval</dt><dd id="eq-span"></dd><span class="rl-metric-note" data-literal>'+T("nm · overlap","nm · Überlappung","nm · 重叠波段")+'</span></div><div><dt>Photon-weighted EQE</dt><dd id="eq-weighted"></dd><span class="rl-metric-note" data-literal>'+T("Measured interval only","Nur im Messbereich","仅按测量波段加权")+'</span></div></dl>'+
   '<p class="sp-summary" id="eq-coverage"></p><p class="sp-caption" id="eq-legacy"></p>'+
   '<div class="sp-row"><button type="button" class="rl-action" id="eq-export">Export integral data ↓</button><button type="button" class="rl-action" id="eq-to-lab">Use Jsc in resistance lab ↑</button>'+
-  '<button type="button" class="rl-action" id="eq-to-bandgap" data-literal disabled>'+T("View Jsc and radiative Voc in 01","Jsc und Strahlungs-Voc in 01 anzeigen","在 01 查看 Jsc 与辐射 Voc")+'</button></div>'+
+  '<button type="button" class="rl-action" id="eq-to-bandgap" data-literal disabled>'+T("Calculate equivalent EQE and view Voc in 01 →","Äquivalente EQE und Voc in 01 ansehen →","去 01 换算等效 EQE、查看 Voc →")+'</button></div>'+
   '<p class="sp-caption">Your imported or pasted EQE stays in this browser.</p>'+
 '</div></div></div><details class="rl-method"><summary>EQE integration, coverage &amp; units</summary>'+
   '<p class="rl-equation">Jsc = q ∫ Φ(λ) EQE(λ) dλ = (q/hc) ∫ Eλ(λ) λ EQE(λ) dλ</p>'+
@@ -820,12 +933,16 @@ $("eq-to-bandgap").addEventListener("click",()=>{
   useSpectrum.dispatchEvent(new Event("change",{bubbles:true}));
   selectTool("bandgap-jsc",true);
   history.replaceState(null,"","#bg-voc");window.dispatchEvent(new Event("pv-route-change"));
-  const target=$("bg-eqe-voc-legend").hidden?$("bg-eqe-spectrum"):$("bg-combined-plot");
-  target.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+  const target=$("bandgap-calculator");
+  target.querySelector(".calc-controls-scroll")?.scrollTo(0,0);
+  // On touchscreens a focused number field would cover the match card with the keyboard.
+  const focusTarget=matchMedia("(pointer: coarse)").matches?$("bandgap-jsc"):$("bg-eg");
+  focusTarget.focus({preventScroll:true});
+  target.scrollIntoView({block:"start"});
 });
 $("eq-export").addEventListener("click",()=>{
   if(!result)return;
-  saveCSV("eqe-integrated-jsc.csv",[["spectrum",data.meta.spectrum],["source",/^\s*[=+@-]/.test(sourceLabel())?"'"+sourceLabel():sourceLabel()],["Jsc_mA_cm2",result.jsc],["interval_nm",result.lo,result.hi],["assumption","EQE zero outside supplied span; no spectrum renormalization"],[],["wavelength_nm","EQE_percent","irradiance_W_m2_nm","spectral_current_mA_cm2_nm","cumulative_Jsc_mA_cm2"],...result.points.map(p=>[p.w,p.eqe*100,p.irradiance,p.density,p.cumulative])]);
+  saveCSV("eqe-integrated-jsc.csv",[["spectrum",data.meta.spectrum],["source",csvSource(sourceLabel())],["Jsc_mA_cm2",result.jsc],["interval_nm",result.lo,result.hi],["assumption","EQE zero outside supplied span; no spectrum renormalization"],[],["wavelength_nm","EQE_percent","irradiance_W_m2_nm","spectral_current_mA_cm2_nm","cumulative_Jsc_mA_cm2"],...result.points.map(p=>[p.w,p.eqe*100,p.irradiance,p.density,p.cumulative])]);
 });
 example();
 }

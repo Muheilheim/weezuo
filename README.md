@@ -103,3 +103,11 @@ Module 06 accepts either voltage polarity. Voc retains its original sign; curves
 ## Full calculator results (2026-11-10)
 
 Results and charts expand with their content and scroll with the page. On wider screens the result column sets the row height; longer input forms scroll within the matching left column. On narrow screens input panels have a bounded height while result panels remain fully expanded. Numerical calculations are unchanged.
+
+## Matching a spectrum to the Jsc model
+
+Module 02 integrates the EQE over the available wavelengths. In module 01, the equivalent uniform EQE (%) is 100 × integrated Jsc / ideal Jsc at the chosen bandgap. The denominator comes from the AM1.5G step-edge model. The photon-weighted EQE in 02 uses the measured interval and can have a different denominator. A spectrum with incomplete coverage can underestimate Jsc.
+
+Applying a match in 01 sets the percentage to two decimal places. Changing the bandgap or replacing the spectrum restores the prior input unless the user has edited it manually. The control rejects out-of-range values. The original spectrum remains available for a separate radiative-limit Voc calculation. The bandgap CSV records the matched source and currents while a match is active.
+
+The calculator navigation link returns to the current tool. On small screens, each calculator has shortcuts between inputs and results. The publications archive keeps its search and year when switching between selected papers and the full list.

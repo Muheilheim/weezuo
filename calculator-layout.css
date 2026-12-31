@@ -54,7 +54,10 @@
 .calc-workspace .uv-parameters{padding-top:12px}
 .calc-workspace .uv-import-header .calc-file-status{font-size:12px}
 .calc-workspace .uv-result-plot{min-height:210px}
-@media(max-width:1000px){.calc-workspace .rl-metrics dd{font-size:24px}}
+@media(max-width:1000px){
+ .calc-workspace .rl-metrics dd{font-size:24px}
+ #eq-output .rl-metrics>div:first-child{grid-column:1/-1}
+}
 @media(max-width:680px){
  .calc-workspace>.rl-main{min-height:0}
  .calc-workspace .rl-controls{contain:none;max-height:max(420px,75dvh);padding:18px 15px}
@@ -202,13 +205,6 @@
     padding: 12px 14px 8px;
     border-right: 0;
   }
-  #resistance-calculator .calc-controls-title {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-  }
   #resistance-calculator .calc-controls-scroll { overflow: visible; padding: 0; }
   .rl-quick-resistances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   #resistance-calculator :is(.rl-preset, .rl-quick-resistances .rl-field) { margin-bottom: 6px; }
@@ -331,3 +327,59 @@
  .measure-batch .batch-link { white-space:normal; overflow-wrap:anywhere; }
  .measure-batch .batch-key { font-weight:600; color:var(--ink); }
 }
+
+/* Shortcuts stay in the local workspace, including nested analysis tools. */
+.calc-shortcut{
+ display:inline-flex;align-items:center;justify-content:center;min-height:36px;
+ padding:3px 4px;gap:4px;background:none;border:0;border-radius:4px;
+ color:color-mix(in srgb,var(--teal) 60%,var(--ink));font:600 12px/1.45 var(--sans);
+ cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px
+}
+.calc-shortcut:hover{color:var(--ink);text-decoration-color:currentColor}
+.calc-shortcut:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.pv-tabs button:focus-visible{outline-offset:-4px}
+.pv-tabs button[aria-selected="true"]:focus-visible{outline-color:var(--bg)}
+/* The sticky header is already accounted for by the page scroll padding. */
+#solar-cell-tools :is(#bandgap-analysis,#eq-bandgap,#pl-bandgap,#pl-pseudo-jv,#pl-import.bg-needs-input){scroll-margin-top:0}
+.calc-mobile-jump{display:none}
+#bandgap-analysis>h3,.bg-gap-label{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.bg-gap-label label{margin:0}
+#bandgap-calculator .bg-gap-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:-8px 0 16px}
+#bandgap-calculator .bg-gap-presets button{min-width:0;min-height:36px;padding:5px 1px;font-size:12px}
+#bandgap-calculator .bg-gap-presets button[aria-pressed=true]{color:var(--bg);background:var(--ink);border-color:var(--ink)}
+.eqe-match{
+ margin:0 0 12px;border:1px solid var(--line);border-radius:8px;
+ padding:6px 12px 12px;background:var(--surface);font-size:13px;line-height:1.55;overflow-wrap:anywhere
+}
+.eqe-match-head,.eqe-match-value{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 6px}
+.eqe-match-value{margin:6px 0}
+.eqe-match-value strong{font-size:21px;font-weight:600;letter-spacing:-.03em}
+#bg-match-source{font-weight:600;color:var(--ink)}
+#bg-match-currents,#bg-match-info{font-size:12px;line-height:1.55;color:var(--muted);margin:5px 0 0;font-variant-numeric:tabular-nums}
+#bg-match-currents>div{display:flex;justify-content:space-between;flex-wrap:wrap;column-gap:4px}
+#bg-match-currents span:last-child{white-space:nowrap;color:var(--ink)}
+.eqe-match[data-state=idle] #bg-match-info{margin-top:0}
+.eqe-match:not([data-state=applied]) .calc-mobile-jump{display:none}
+.eqe-match .calc-mobile-jump{width:100%;margin-bottom:-6px}
+#bg-spectrum-link{max-width:100%;margin:-8px 0 8px;color:var(--sp-eqe-voc-color);text-align:left;overflow-wrap:anywhere}
+#bg-eqe-spectrum:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.eqe-match[data-state=warning] #bg-match-info{color:var(--ink);border-left:3px solid var(--orange);padding-left:8px}
+.eqe-match[data-state=applied]{border-color:var(--teal)}
+#bg-apply-eqe{width:100%}
+#eq-to-bandgap{display:flex;align-items:center;justify-content:center;max-width:100%;margin:-2px 0 16px;white-space:normal}
+#eq-to-bandgap:not(:disabled),.eqe-match[data-state=ready] #bg-apply-eqe{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#eq-to-bandgap:not(:disabled):hover,.eqe-match[data-state=ready] #bg-apply-eqe:hover{background:color-mix(in srgb,var(--ink) 80%,var(--teal))}
+@media (max-width:680px){
+ .calc-mobile-jump{display:inline-flex}
+ .calc-shortcut{min-height:42px}
+ .calc-controls-title,.calc-result-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
+ .calc-result-header>.rl-chart-heading,.calc-result-header>h3{min-width:0;flex:1 1 155px}
+ .calc-result-header .calc-mobile-jump{margin-left:auto}
+ .calc-workspace .rl-controls .calc-controls-title{margin-bottom:6px!important}
+ .calc-workspace .calc-controls-scroll{overscroll-behavior:auto}
+ #bandgap-calculator .rl-controls{max-height:none}
+ #bandgap-calculator .calc-controls-scroll{overflow:visible;padding-right:0}
+ #eq-to-bandgap{width:100%}
+ #bandgap-calculator .bg-gap-presets button{min-height:42px}
+}
+@media print{.calc-shortcut{display:none}}

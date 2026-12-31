@@ -19,7 +19,7 @@
   <meta property="og:locale" content="de_DE">
   <title>Weiwei Zuo | Perowskit-Photovoltaik</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./assets/weiwei-zuo-icon.svg">
-  <link rel="stylesheet" href="./styles.css?v=66dceb03c34e">
+  <link rel="stylesheet" href="./styles.css?v=7d83426c06bc">
   <link rel="alternate" hreflang="en" href="https://muheilheim.github.io/weezuo/">
   <link rel="alternate" hreflang="de" href="https://muheilheim.github.io/weezuo/de.html">
   <link rel="alternate" hreflang="zh-CN" href="https://muheilheim.github.io/weezuo/zh.html">
@@ -27,7 +27,7 @@
   <script defer src="./i18n.js?v=5fb7dc1a150d"></script>
   <script defer src="./profile.js?v=97cbedcf37a3"></script>
   <script defer src="./publications.js?v=d4b25a7fa334"></script>
-  <script defer src="./app.js?v=8dc6adf903dd"></script>
+  <script defer src="./app.js?v=796e9031a7ae"></script>
   <link rel="stylesheet" href="./resistance-lab.css?v=fb5e96744d3f">
   <script defer src="./csv-export.js?v=f957c0c2aa8f"></script>
   <script defer src="./resistance-model.js?v=f75575c6beba"></script>
@@ -36,7 +36,7 @@
   <script defer src="./solar-spectrum.js?v=75fdae03298f"></script>
   <script defer src="./spectral-model.js?v=a435ff0e4b3c"></script>
   <script defer src="./pl-voltage-model.js?v=77e765598672"></script>
-  <script defer src="./spectral-tools.js?v=f42aaa947b82"></script>
+  <script defer src="./spectral-tools.js?v=f6152003a1b1"></script>
   <link rel="stylesheet" href="./pl-voltage.css?v=1bfdd2266ac3">
   <script defer src="./pl-voltage.js?v=1256a1cfbff0"></script>
   <link rel="stylesheet" href="./trpl.css?v=86bdd44f512e">
@@ -49,7 +49,7 @@
   <script defer src="./pl-pseudo-jv-model.js?v=a3b6ccb389dc"></script>
   <script defer src="./pl-pseudo-jv.js?v=a7b05e5faa2e"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Weiwei Zuo","honorificPrefix":"Dr.-Ing.","jobTitle":"Postdoctoral Researcher","affiliation":{"@type":"Organization","name":"Institute for Photovoltaics, University of Stuttgart","url":"https://www.ipv.uni-stuttgart.de/"},"sameAs":["https://www.ipv.uni-stuttgart.de/en/institute/team/Zuo/","https://scholar.google.com/citations?user=ynl-iTQAAAAJ&hl=en","https://orcid.org/0000-0002-9135-1628"],"email":"weiwei.zuo@ipv.uni-stuttgart.de"}</script>
-<link rel="stylesheet" href="./calculator-layout.css?v=5850c330d1eb">
+<link rel="stylesheet" href="./calculator-layout.css?v=8a9618ef7f7e">
 <script defer src="./measurement-model.js?v=b2a0eb7987df"></script>
 <script defer src="./measurement-batch.js?v=0f8467023974"></script>
 <script defer src="./measurement-tools.js?v=00edb4a988fb"></script>
@@ -58,7 +58,7 @@
 <script defer src="./characterization-link.js?v=6464227fb08e"></script>
 <script defer src="./dark-jv-model.js?v=10f0facb9f0c"></script>
 <script defer src="./dark-jv-tools.js?v=6942a773a434"></script>
-<script defer src="./calculator-layout.js?v=a60c06436b6b"></script>
+<script defer src="./calculator-layout.js?v=6fdd55b2cac6"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -128,7 +128,7 @@
       <div class="section-heading"><div><h2 id="resistance-title">Solarzellen- <em>Rechner.</em></h2></div></div>
       <p class="resistance-intro">Analysieren Sie Solarzellengrenzen, Spektren, J–V-Kurven, Impedanz und raumladungsbegrenzten Strom.</p>
       <div class="pv-tabs" role="tablist" aria-label="Solarzellen-Rechner">
-        <button id="pv-tab-bandgap" type="button" role="tab" data-pv-tool="bandgap-jsc" aria-selected="false" aria-controls="bandgap-jsc" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">01</span>Bandgap → Jsc &amp; Voc</button>
+        <button id="pv-tab-bandgap" type="button" role="tab" data-pv-tool="bandgap-jsc" aria-selected="false" aria-controls="bandgap-jsc" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">01</span>Bandlücke → Jsc &amp; Voc</button>
         <button id="pv-tab-eqe" type="button" role="tab" data-pv-tool="eqe-integration" aria-selected="false" aria-controls="eqe-integration" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">02</span>EQE-Integration</button>
         <button id="pv-tab-resistance" type="button" role="tab" data-pv-tool="solar-cell-tools" aria-selected="true" aria-controls="resistance-panel"><span class="pv-tab-number" aria-hidden="true">03</span>Widerstände &amp; Füllfaktor</button>
         <button id="pv-tab-pl" type="button" role="tab" data-pv-tool="pl-voltage" aria-selected="false" aria-controls="pl-voltage" tabindex="-1"><span class="pv-tab-number" aria-hidden="true">04</span>PL → Interne Spannung</button>
@@ -169,7 +169,7 @@
       <div class="section-heading"><div><h2 id="publications-title">Wissenschaftliche Publikationen</h2></div></div>
       <p class="publication-intro">Fachartikel, Übersichten und Perspektiven – sehen Sie sich eine Auswahl oder die vollständige Liste an.</p>
       <details class="publication-tools">
-        <summary><span class="publication-open-label">Alle Publikationen durchsuchen</span><span class="publication-close-label">Publikationsarchiv schließen</span></summary>
+        <summary><span class="publication-open-label">Publikationen suchen und filtern</span><span class="publication-close-label">Zurück zur Auswahl</span></summary>
       <div class="publication-controls" id="publication-controls" hidden>
         <div class="publication-tabs" role="group" aria-label="Publikationsauswahl"><button type="button" data-scope="selected" aria-pressed="true">Auswahl<span id="selected-count">8</span></button><button type="button" data-scope="all" aria-pressed="false">Alle Publikationen<span id="all-count">48</span></button></div>
         <div class="search-controls"><div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><label class="sr-only" for="publication-search">Publikationen suchen</label><input id="publication-search" type="search" placeholder="Titel, Autor oder Zeitschrift suchen…" autocomplete="off"><button type="button" id="clear-search" aria-label="Suche löschen" hidden>×</button></div><label class="sr-only" for="year-filter">Nach Jahr filtern</label><select id="year-filter"><option value="all">Alle Jahre</option></select></div>
